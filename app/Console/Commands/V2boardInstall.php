@@ -86,6 +86,7 @@ class V2boardInstall extends Command
                 } catch (\Exception $e) {
                 }
             }
+            \App\Utils\ExtSchema::apply();
             $this->info('数据库导入完成');
             $email = '';
             while (!$email) {
