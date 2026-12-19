@@ -25,6 +25,8 @@ class Admin
         $request->merge([
             'user' => $user
         ]);
-        return $next($request);
+        // ext rbac: role-limited admins only reach permitted routes; super admins unaffected
+        \App\Services\Rbac\RbacGuard::authorize($request, $user);
+        return \App\Services\Rbac\RbacGuard::filterResponse($request, $next($request));
     }
 }

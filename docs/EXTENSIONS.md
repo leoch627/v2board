@@ -14,6 +14,7 @@ several features can be built in parallel without editing the same files.
 | Admin UI | `public/assets/ext/admin/NN-feature.js` | `resources/views/ext/loader.blade.php` |
 | User UI | `public/assets/ext/user/NN-feature.js` | same loader, included in the theme's `dashboard.blade.php` |
 | Tests | `tests/Feature/<Area>/*Test.php` extending `Tests\DatabaseTestCase` | phpunit |
+| Admin permissions | derived from the admin route path (`ext/<area>/...` → `ext.<area>.read/write`); override with route action `'rbac' => 'ext.area.read'` | `PermissionCatalog`, see `docs/RBAC.md` |
 
 ## SQL files
 
