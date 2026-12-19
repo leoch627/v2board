@@ -122,17 +122,23 @@ class DataExportService
 
     private function traffic(int $userId): array
     {
-        $rows = DB::table('v2_stat_user')->where('user_id', $userId)
-            ->selectRaw("FROM_UNIXTIME(record_at, '%Y-%m') AS month, SUM(u) AS u, SUM(d) AS d")
-            ->groupBy('month')
-            ->orderBy('month')
+        // group by day in SQL, by month in PHP (the app time zone, not the DB session's)
+        $days = DB::table('v2_stat_user')->where('user_id', $userId)
+            ->selectRaw('record_at, SUM(u) AS u, SUM(d) AS d')
+            ->groupBy('record_at')
+            ->orderBy('record_at')
             ->get();
+        $months = [];
+        foreach ($days as $r) {
+            $m = date('Y-m', (int)$r->record_at);
+            $months[$m] = $months[$m] ?? ['month' => $m, 'upload' => 0, 'download' => 0];
+            $months[$m]['upload'] += (int)$r->u;
+            $months[$m]['download'] += (int)$r->d;
+        }
         return [
-            'total_upload' => (int)$rows->sum('u'),
-            'total_download' => (int)$rows->sum('d'),
-            'by_month' => $rows->map(function ($r) {
-                return ['month' => $r->month, 'upload' => (int)$r->u, 'download' => (int)$r->d];
-            })->all(),
+            'total_upload' => (int)$days->sum('u'),
+            'total_download' => (int)$days->sum('d'),
+            'by_month' => array_values($months),
         ];
     }
 
