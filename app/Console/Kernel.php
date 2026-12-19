@@ -49,6 +49,9 @@ class Kernel extends ConsoleKernel
         if ((int)config('v2board.backup_enable', 0)) {
             $schedule->command('v2board:backup')->dailyAt(\App\Ext\Settings\BackupSettings::scheduleTime())->withoutOverlapping(720);
         }
+        // nodes (alerts do nothing unless enabled in ext settings)
+        $schedule->command('nodes:check')->everyMinute()->withoutOverlapping();
+        $schedule->command('nodes:cleanup')->dailyAt('3:37');
     }
 
     /**

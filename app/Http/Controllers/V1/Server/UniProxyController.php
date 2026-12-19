@@ -91,6 +91,20 @@ class UniProxyController extends Controller
         ]);
     }
 
+    // 后端上报负载（Xboard 兼容：cpu / mem / swap / disk），见 App\Ext\Nodes\NodeLoadService
+    public function status(Request $request)
+    {
+        $data = $request->json()->all();
+        if (empty($data)) {
+            $data = $request->all();
+        }
+        unset($data['token'], $data['node_id'], $data['node_type']);
+        \App\Ext\Nodes\NodeLoadService::report($this->nodeType, (int)$this->nodeInfo->id, $data);
+        return response([
+            'data' => true
+        ]);
+    }
+
     // 后端获取在线数据
     public function alivelist(Request $request)
     {
