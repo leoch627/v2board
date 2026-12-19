@@ -15,6 +15,10 @@ class EventServiceProvider extends ServiceProvider
     protected $listen = [
     ];
 
+    protected $subscribe = [
+        \App\Ext\Finance\FinanceListeners::class,
+    ];
+
     /**
      * Register any events for your application.
      *

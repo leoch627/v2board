@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Ext\Finance\BalanceLedger;
 use App\Jobs\OrderHandleJob;
 use App\Models\Order;
 use App\Models\Plan;
@@ -32,7 +33,8 @@ class OrderService
         $this->user = User::find($order->user_id);
         if ($order->type == 9) {
             DB::beginTransaction();
-            $this->user->balance += $order->total_amount + $this->getbounus($order->total_amount);
+            $bonus = $this->getbounus($order->total_amount);
+            $this->user->balance += $order->total_amount + $bonus;
 
             if (!$this->user->save()) {
                 DB::rollBack();
@@ -42,6 +44,8 @@ class OrderService
                 DB::rollBack();
                 return;
             }
+            BalanceLedger::changed($this->user->id, $order->total_amount, 'deposit', 'order', $order->id, null, $this->user->balance - $bonus);
+            BalanceLedger::changed($this->user->id, $bonus, 'deposit_bonus', 'order', $order->id, null, $this->user->balance);
             DB::commit();
             return;
         }
@@ -94,6 +98,9 @@ class OrderService
         if (!Order::where('id', $order->id)->where('status', 1)->update(['status' => 3])) {
             DB::rollBack();
             return;
+        }
+        if ($order->refund_amount) {
+            BalanceLedger::changed($this->user->id, $order->refund_amount, 'surplus_refund', 'order', $order->id, null, $this->user->balance);
         }
 
         DB::commit();
@@ -288,6 +295,7 @@ class OrderService
                 DB::rollBack();
                 return false;
             }
+            BalanceLedger::changed($order->user_id, $order->balance_amount, 'order_cancel_refund', 'order', $order->id);
         }
         DB::commit();
         return true;

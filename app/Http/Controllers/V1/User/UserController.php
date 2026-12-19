@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\User;
 
+use App\Ext\Finance\BalanceLedger;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\UserChangePassword;
 use App\Http\Requests\User\UserRedeemGiftCard;
@@ -248,6 +249,9 @@ class UserController extends Controller
             if (!$user->save() || !$giftcard->save()) {
                 throw new \Exception(__('Save failed'));
             }
+            if ((int)$giftcard->type === 1) {
+                BalanceLedger::changed($user->id, $giftcard->value, 'giftcard', 'giftcard', $giftcard->id, null, $user->balance);
+            }
 
             DB::commit();
 
@@ -445,6 +449,7 @@ class UserController extends Controller
             DB::rollback();
             abort(500, __('Transfer failed'));
         }
+        BalanceLedger::changed($user->id, $transferAmount, 'commission_transfer', 'order', $order->id);
 
         DB::commit();
 

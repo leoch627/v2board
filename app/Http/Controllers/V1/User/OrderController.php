@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\User;
 
+use App\Ext\Finance\BalanceLedger;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\OrderSave;
 use App\Models\Order;
@@ -195,6 +196,9 @@ class OrderController extends Controller
         if (!$order->save()) {
             DB::rollback();
             abort(500, __('Failed to create order'));
+        }
+        if ($order->balance_amount) {
+            BalanceLedger::changed($order->user_id, -$order->balance_amount, 'order_pay', 'order', $order->id);
         }
 
         DB::commit();

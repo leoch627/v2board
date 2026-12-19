@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Ext\Finance\BalanceLedger;
 use App\Models\CommissionLog;
 use Illuminate\Console\Command;
 use App\Models\Order;
@@ -106,6 +107,9 @@ class CheckCommission extends Command
             if (!$inviter->save()) {
                 DB::rollBack();
                 return false;
+            }
+            if ((int)config('v2board.withdraw_close_enable', 0)) {
+                BalanceLedger::changed($inviter->id, $commissionBalance, 'commission_income', 'order', $order->id, null, $inviter->balance);
             }
             if (!CommissionLog::create([
                 'invite_user_id' => $inviteUserId,

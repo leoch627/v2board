@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Admin;
 
+use App\Ext\Finance\BalanceLedger;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UserFetch;
 use App\Http\Requests\Admin\UserGenerate;
@@ -162,7 +163,14 @@ class UserController extends Controller
         }
 
         try {
-            $user->update($params);
+            DB::transaction(function () use ($user, $params, $request) {
+                $user = User::lockForUpdate()->find($user->id);
+                $oldBalance = (int)$user->balance;
+                $user->update($params);
+                if (array_key_exists('balance', $params) && (int)$params['balance'] !== $oldBalance) {
+                    BalanceLedger::changed($user->id, (int)$params['balance'] - $oldBalance, 'admin_adjust', 'user', $user->id, (int)$request->user['id'], (int)$params['balance']);
+                }
+            });
         } catch (\Exception $e) {
             abort(500, '保存失败');
         }

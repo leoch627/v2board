@@ -1,0 +1,28 @@
+<?php
+namespace App\Http\Routes\V1;
+
+use Illuminate\Contracts\Routing\Registrar;
+
+/**
+ * Area "finance": balance ledger + top-up page, order refunds, finance reports, coupon rules.
+ */
+class FinanceRoute
+{
+    public function map(Registrar $router)
+    {
+        $router->group([
+            'prefix' => config('v2board.secure_path', config('v2board.frontend_admin_path', hash('crc32b', config('app.key')))),
+            'middleware' => ['admin', 'log'],
+        ], function ($router) {
+            $router->get('/ext/finance/ledger/fetch', 'V1\\Admin\\BalanceLedgerController@fetch');
+        });
+        $router->group([
+            'prefix' => 'user',
+            'middleware' => 'user',
+        ], function ($router) {
+            $router->get('/ext/finance/deposit/info', 'V1\\User\\BalanceController@depositInfo');
+            $router->get('/ext/finance/deposit/bonus', 'V1\\User\\BalanceController@bonusPreview');
+            $router->get('/ext/finance/ledger', 'V1\\User\\BalanceController@ledger');
+        });
+    }
+}
