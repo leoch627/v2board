@@ -28,6 +28,7 @@ class RbacController extends Controller
     {
         $ctx = RbacGuard::current($request);
         return response(['data' => [
+            'id' => (int)$request->input('user.id'),
             'is_super' => $ctx['super'],
             'role_id' => $ctx['role_id'],
             'role_name' => $ctx['role_name'],
