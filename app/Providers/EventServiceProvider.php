@@ -20,6 +20,7 @@ class EventServiceProvider extends ServiceProvider
 
     protected $subscribe = [
         \App\Ext\Finance\FinanceListeners::class,
+        \App\Ext\Integration\CrossFeatureListeners::class,
     ];
 
     /**

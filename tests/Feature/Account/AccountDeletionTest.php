@@ -217,25 +217,19 @@ class AccountDeletionTest extends DatabaseTestCase
 
     public function testTwoFactorHookRequiresCode()
     {
-        if (!class_exists(\App\Ext\TwoFactor\TwoFactorService::class)) {
-            eval('namespace App\Ext\TwoFactor; class TwoFactorService { public static $enabled = []; '
-                . 'public function isEnabled($user) { return in_array($user->id, self::$enabled); } '
-                . 'public function verify($user, $code) { return $code === "123456"; } }');
-        }
-        $ref = new \ReflectionClass(\App\Ext\TwoFactor\TwoFactorService::class);
-        if (!$ref->hasProperty('enabled')) {
-            $this->markTestSkipped('real two-factor service present; covered by its own tests');
-        }
+        // the real two-factor service is wired in; see also tests/Feature/Integration/CrossFeatureTest
         $user = $this->createUser();
-        \App\Ext\TwoFactor\TwoFactorService::$enabled = [$user->id];
+        $setup = \App\Ext\TwoFactor\TwoFactorService::beginSetup($user);
+        \App\Ext\TwoFactor\TwoFactorService::confirmSetup($user, \App\Ext\TwoFactor\Totp::code($setup['secret'], \App\Ext\TwoFactor\Totp::step()));
         $headers = $this->asUser($user);
         $this->assertTrue($this->getJson('/api/v1/user/ext/account/status', $headers)->json('data.two_factor_required'));
         $this->deleteRequest($user, [], $headers)->assertStatus(422)->assertJson(['need_code' => true]);
         $this->deleteRequest($user, ['code' => '000000'], $headers)->assertStatus(422)->assertJson(['message' => '两步验证码错误']);
         $this->assertSame($user->email, $user->fresh()->email);
-        $this->deleteRequest($user, ['code' => '123456'], $headers)->assertOk();
+        $record = \App\Models\UserTwoFactor::where('user_id', $user->id)->first();
+        $code = \App\Ext\TwoFactor\Totp::code($setup['secret'], max(\App\Ext\TwoFactor\Totp::step(), (int)$record->last_used_step + 1));
+        $this->deleteRequest($user, ['code' => $code], $headers)->assertOk();
         $this->assertSame(1, (int)$user->fresh()->banned);
-        \App\Ext\TwoFactor\TwoFactorService::$enabled = [];
     }
 
     public function testAdminCanListCancelAndExecute()

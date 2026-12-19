@@ -145,17 +145,14 @@ class SubscribeLogService
         }
 
         try {
-            if (class_exists('App\\Services\\WebhookService') && method_exists('App\\Services\\WebhookService', 'dispatch')) {
-                \App\Services\WebhookService::dispatch('subscribe.leak_detected', [
-                    'user_id' => $user->id,
-                    'email' => $user->email,
-                    'distinct_ips' => $distinct,
-                    'window_minutes' => $windowMinutes,
-                    'ips' => array_slice($ips, 0, 50),
-                    'action' => $action,
-                    'detected_at' => time(),
-                ]);
-            }
+            // cross-feature: outgoing webhooks and any other listener (events.md)
+            \Illuminate\Support\Facades\Event::dispatch('ext.subscribe.leak_detected', [[
+                'user_id' => $user->id,
+                'distinct_ips' => $distinct,
+                'window' => $windowMinutes,
+                'action' => $action,
+                'detected_at' => time(),
+            ]]);
         } catch (\Throwable $e) {
             // ignore
         }

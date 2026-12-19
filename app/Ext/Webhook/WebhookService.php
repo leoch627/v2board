@@ -36,6 +36,12 @@ class WebhookService
         'ext.subscribe.leak_detected' => '订阅泄露检测',
         'ext.balance.changed' => '余额变动',
         'ext.account.deleted' => '账户注销',
+        'ext.node.load_alert' => '节点负载告警',
+        'ext.node.load_recovered' => '节点负载恢复',
+        'ext.backup.completed' => '数据库备份完成',
+        'ext.backup.failed' => '数据库备份失败',
+        'ext.auth.two_factor_changed' => '两步验证变更',
+        'ext.user.login' => '用户登录',
     ];
 
     /** Retry delays in seconds after attempt 1, 2, 3, ... */

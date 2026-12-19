@@ -75,3 +75,26 @@ and `ext.backup.failed {error, started_at}`.
 order types, plan-change surplus/refund, deposit bonus, commission,
 auto-renewal, subscription, token2Login). `.github/workflows/ci.yml` runs the
 whole suite on PHP 8.1 and 8.3 with MariaDB and Redis.
+
+## Cross-feature events
+
+Features talk to each other only through Laravel string events, fired as
+`Event::dispatch('ext.<area>.<what>', [$payloadArray])`. Payloads are plain
+arrays with no secrets. Every `ext.*` event can be sent to outgoing webhooks
+(admin → 外部 Webhook). Listeners that glue features together live in
+`app/Ext/Integration/CrossFeatureListeners.php`.
+
+| Event | Fired by | Payload |
+|---|---|---|
+| `ext.user.registered` | register, OAuth auto-register | user_id, email |
+| `ext.user.login` | `AuthService::generateAuthData` | user_id, ip |
+| `ext.order.paid` | `OrderService::paid` | order_id, trade_no, user_id, total_amount, type |
+| `ext.order.refunded` | finance refunds | order_id, user_id, amount, method |
+| `ext.balance.changed` | anything that changes balance; finance writes the ledger | user_id, delta, balance_after, reason, ref_type, ref_id, operator_id |
+| `ext.ticket.created` / `ext.ticket.replied` | ticket controllers, `TicketService::replyByAdmin` | ticket_id, user_id, subject, level, … |
+| `ext.node.offline` / `ext.node.recovered` | `NodeAlertService` | server_id, type, name, last_check_at, muted, notified |
+| `ext.node.load_alert` / `ext.node.load_recovered` | `NodeLoadService` | as above + reasons |
+| `ext.subscribe.leak_detected` | `SubscribeLogService` | user_id, distinct_ips, window, action |
+| `ext.account.deleted` | account deletion; 2FA and notify prefs are cleaned up | user_id |
+| `ext.auth.two_factor_changed` | `TwoFactorService` | user_id, action |
+| `ext.backup.completed` / `ext.backup.failed` | `BackupService` | file, size, … / error |
