@@ -200,10 +200,13 @@ class NodesController extends Controller
         ]);
     }
 
-    /** payload = exported JSON text (or upload "file"). */
+    /**
+     * secret_payload = exported JSON text (or upload "file"). The field name makes the
+     * audit log mask it: exports contain node secrets (Reality private keys, obfs passwords).
+     */
     public function import(Request $request)
     {
-        $payload = $request->input('payload');
+        $payload = $request->input('secret_payload');
         if ($payload === null && $request->hasFile('file')) {
             $file = $request->file('file');
             if ($file->getSize() > 5 * 1024 * 1024) abort(500, '文件过大');

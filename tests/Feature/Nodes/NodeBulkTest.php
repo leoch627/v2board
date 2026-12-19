@@ -145,7 +145,7 @@ class NodeBulkTest extends DatabaseTestCase
         $ss = $this->makeNode('shadowsocks', ['name' => 'S', 'cipher' => '2022-blake3-aes-128-gcm']);
         $export = $this->adminPost('export', ['nodes' => ['vless:' . $child->id, 'vless:' . $parent->id, 'shadowsocks:' . $ss->id]])->getContent();
 
-        $res = $this->adminPost('import', ['payload' => $export])->assertOk();
+        $res = $this->adminPost('import', ['secret_payload' => $export])->assertOk();
         $this->assertSame(3, $res->json('data.created'));
         $this->assertSame([], $res->json('data.warnings'));
         $this->assertSame(4, ServerVless::count());
@@ -165,7 +165,7 @@ class NodeBulkTest extends DatabaseTestCase
             ['type' => 'trojan', 'name' => 'child-local', 'group_id' => [(string)$this->defaultGroupId()], 'host' => 'h', 'port' => '443', 'server_port' => 443, 'rate' => '1', 'parent_id' => $parent->id],
             ['type' => 'trojan', 'name' => 'child-gone', 'group_id' => [(string)$this->defaultGroupId()], 'host' => 'h', 'port' => '443', 'server_port' => 443, 'rate' => '1', 'parent_id' => 99999],
         ]];
-        $res = $this->adminPost('import', ['payload' => json_encode($payload)])->assertOk();
+        $res = $this->adminPost('import', ['secret_payload' => json_encode($payload)])->assertOk();
         $this->assertCount(1, $res->json('data.warnings'));
         $this->assertSame((int)$parent->id, (int)ServerTrojan::where('name', 'child-local')->first()->parent_id);
         $this->assertNull(ServerTrojan::where('name', 'child-gone')->first()->parent_id);
@@ -178,7 +178,7 @@ class NodeBulkTest extends DatabaseTestCase
             'host' => 'h', 'port' => '10000-20000', 'server_port' => 443, 'rate' => 1, 'network' => 'ws',
             'networkSettings' => '{"path":"/x"}', 'tls' => 0, 'show' => true, 'unknown_col' => 'x',
         ]];
-        $res = $this->adminPost('import', ['payload' => json_encode($payload)])->assertOk();
+        $res = $this->adminPost('import', ['secret_payload' => json_encode($payload)])->assertOk();
         $this->assertSame(1, $res->json('data.created'));
         $this->assertStringContainsString('vmess.unknown_col', $res->json('data.warnings.0'));
         $node = ServerVmess::where('name', 'vm')->first();
@@ -200,17 +200,27 @@ class NodeBulkTest extends DatabaseTestCase
             [$good, array_merge($good, ['route_id' => ['424242']])],          // unknown route
         ];
         foreach ($cases as $i => $nodes) {
-            $res = $this->adminPost('import', ['payload' => json_encode(['nodes' => $nodes])]);
+            $res = $this->adminPost('import', ['secret_payload' => json_encode(['nodes' => $nodes])]);
             $res->assertStatus(422);
             $this->assertStringContainsString('第 2 个节点', json_encode($res->json('errors.payload'), JSON_UNESCAPED_UNICODE), 'case ' . $i);
         }
         $this->assertSame(0, ServerTrojan::count());
 
-        $this->adminPost('import', ['payload' => 'not json'])->assertStatus(422);
-        $this->adminPost('import', ['payload' => json_encode(['format' => 'other', 'nodes' => [$good]])])->assertStatus(422);
-        $this->adminPost('import', ['payload' => json_encode(['nodes' => []])])->assertStatus(422);
+        $this->adminPost('import', ['secret_payload' => 'not json'])->assertStatus(422);
+        $this->adminPost('import', ['secret_payload' => json_encode(['format' => 'other', 'nodes' => [$good]])])->assertStatus(422);
+        $this->adminPost('import', ['secret_payload' => json_encode(['nodes' => []])])->assertStatus(422);
         $this->adminPost('import', [])->assertStatus(500);
         $this->assertSame(0, ServerTrojan::count());
+    }
+
+    public function testImportPayloadIsMaskedInAuditLog()
+    {
+        $gid = (string)$this->defaultGroupId();
+        $payload = json_encode(['nodes' => [['type' => 'trojan', 'name' => 'audit', 'group_id' => [$gid], 'host' => 'h', 'port' => '443', 'server_port' => 443, 'rate' => '1', 'server_name' => 'very-secret-sni']]]);
+        $this->adminPost('import', ['secret_payload' => $payload])->assertOk();
+        $log = \App\Models\AdminAuditLog::orderByDesc('id')->first();
+        $this->assertNotNull($log);
+        $this->assertStringNotContainsString('very-secret-sni', json_encode($log->params));
     }
 
     public function testParseRefs()
