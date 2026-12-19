@@ -199,6 +199,14 @@ class RbacEnforcementTest extends RbacTestCase
         $this->assertNotNull(User::find($super->id));
         $this->assertNotNull(User::find($editor->id));
 
+        // FormRequest-based route, filter sent in the query string of a POST
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->post($this->api('/user/sendMail') . '?' . http_build_query([
+            'filter' => [['key' => 'email', 'condition' => '模糊', 'value' => 'boss']],
+        ]), ['subject' => 's', 'content' => 'c'], $this->asUser($editor))->assertOk();
+        // boss@ (super admin) and bossy@ match the filter; only the non-admin gets mail
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\SendEmailJob::class, 1);
+
         // malformed filter is rejected instead of skipping the scope
         $this->assertDenied($this->adminPost($editor, '/user/ban', ['filter' => 'is_admin']));
     }
