@@ -69,6 +69,7 @@ class CoreEventsTest extends WebhookTestCase
     public function testTicketCreatedAndRepliedByUserAndAdmin()
     {
         Event::fake(['ext.ticket.created', 'ext.ticket.replied']);
+        Bus::fake([\App\Jobs\SendEmailJob::class]);
         $user = $this->createUser();
         $admin = $this->createAdmin();
         $this->postJson('/api/v1/user/ticket/save', ['subject' => '无法连接', 'level' => 1, 'message' => 'help'], $this->asUser($user))->assertOk();
