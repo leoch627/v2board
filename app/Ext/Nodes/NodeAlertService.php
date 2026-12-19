@@ -5,6 +5,7 @@ namespace App\Ext\Nodes;
 use App\Ext\Settings\NodesSettings;
 use App\Models\ExtNodeLoad;
 use App\Models\ExtNodeState;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 
 /**
@@ -50,6 +51,22 @@ class NodeAlertService
             return $this->summary;
         }
 
+        // check:server and nodes:check may both be scheduled: never evaluate twice at the same time
+        $lock = Cache::lock('EXT_NODE_ALERT_RUN', 120);
+        if (!$lock->get()) {
+            $this->summary['skipped'] = true;
+            return $this->summary;
+        }
+        try {
+            $this->evaluate($now, $offline, $load);
+        } finally {
+            $lock->release();
+        }
+        return $this->summary;
+    }
+
+    private function evaluate(int $now, bool $offline, bool $load): void
+    {
         $nodes = NodeRegistry::all(true);
         $states = self::states();
         $samples = $load ? $this->recentSamples($now) : [];
@@ -78,7 +95,6 @@ class NodeAlertService
         foreach ($states as $key => $state) {
             if (!isset($seen[$key])) $state->delete();
         }
-        return $this->summary;
     }
 
     /** @return ExtNodeState[] keyed by "type:id" */

@@ -241,6 +241,19 @@ class NodeAlertTest extends DatabaseTestCase
         $this->assertSame(0, ExtNodeState::count());
     }
 
+    public function testConcurrentRunIsSkipped()
+    {
+        $node = $this->makeNode('vless');
+        $this->heartbeat('vless', $node->id, time() - 5000);
+        $lock = \Illuminate\Support\Facades\Cache::lock('EXT_NODE_ALERT_RUN', 120);
+        $this->assertTrue($lock->get());
+        $summary = $this->run_(time());
+        $this->assertTrue($summary['skipped']);
+        $this->assertSame(0, $this->telegramJobs());
+        $lock->release();
+        $this->assertSame(['vless:' . $node->id], $this->run_(time())['offline']);
+    }
+
     public function testDisabledDoesNothing()
     {
         config(['v2board.node_alert_enable' => 0]);
