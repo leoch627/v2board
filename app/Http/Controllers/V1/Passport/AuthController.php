@@ -125,6 +125,8 @@ class AuthController extends Controller
             );
         }
 
+        \App\Ext\Notify\CoreEvents::userRegistered($user);
+
         $authService = new AuthService($user);
 
         return response()->json([

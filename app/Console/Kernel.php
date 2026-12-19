@@ -55,6 +55,9 @@ class Kernel extends ConsoleKernel
         // account
         $schedule->command('account:process-deletions')->hourly()->withoutOverlapping();
         $schedule->command('ticket-attachment:cleanup')->dailyAt('3:41');
+        // notify
+        $schedule->command('notify:remindTelegram')->dailyAt('11:30');
+        $schedule->command('webhook:cleanup')->dailyAt('3:27');
     }
 
     /**
