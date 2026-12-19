@@ -43,6 +43,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('send:remindMail')->dailyAt('11:30');
         // horizon metrics
         $schedule->command('horizon:snapshot')->everyFiveMinutes();
+        // audit
+        $schedule->command('audit:cleanup')->dailyAt('3:17');
     }
 
     /**

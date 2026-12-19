@@ -89,6 +89,7 @@ class ClientController extends Controller
             }
 
             $protocol = $protocol ?? General::class;
+            \App\Services\Audit\SubscribeLogService::record($request, $user, $protocol); // audit: subscribe log + leak detection
             return (new $protocol($user, $servers))->handle();
         }
     }
