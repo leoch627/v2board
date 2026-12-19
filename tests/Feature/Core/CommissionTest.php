@@ -203,6 +203,31 @@ class CommissionTest extends CoreTestCase
         $this->assertSame(300, (int)CommissionLog::where('trade_no', $order->trade_no)->where('invite_user_id', $mid->id)->value('get_amount'));
     }
 
+    public function testMultiLevelWithZeroShareStillMovesUpTheChain()
+    {
+        // a level with a 0% share must not hand the next level's share to the same inviter again
+        config([
+            'v2board.commission_distribution_enable' => 1,
+            'v2board.commission_distribution_l1' => 0,
+            'v2board.commission_distribution_l2' => 60,
+            'v2board.commission_distribution_l3' => 40,
+        ]);
+        $top = $this->createUser();
+        $mid = $this->invitee($top);
+        $direct = $this->invitee($mid);
+        $buyer = $this->invitee($direct);
+        $order = $this->createOrder($buyer, [
+            'status' => 3, 'invite_user_id' => $direct->id, 'commission_balance' => 1000, 'commission_status' => 1,
+        ]);
+
+        $this->artisan('check:commission');
+
+        $this->assertSame(0, (int)$direct->fresh()->commission_balance);
+        $this->assertSame(600, (int)$mid->fresh()->commission_balance);
+        $this->assertSame(400, (int)$top->fresh()->commission_balance);
+        $this->assertSame(0, CommissionLog::where('trade_no', $order->trade_no)->where('invite_user_id', $direct->id)->count());
+    }
+
     public function testMultiLevelStopsAtTopOfChain()
     {
         config([
