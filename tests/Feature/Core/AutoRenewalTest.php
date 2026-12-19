@@ -103,4 +103,25 @@ class AutoRenewalTest extends CoreTestCase
         }
         $this->assertSame(1, (int)$far->fresh()->auto_renewal);
     }
+
+    public function testFailedRenewalLeavesNoLedgerRowAndLaterRenewalIsRecorded()
+    {
+        [, $broken] = $this->renewer();
+        [, $ok] = $this->renewer();
+        // the renewal order of the first user throws after the balance was taken inside the transaction
+        Order::saving(function (Order $order) use ($broken) {
+            if ((int)$order->type === 2 && (int)$order->user_id === $broken->id) {
+                throw new \RuntimeException('order insert failed');
+            }
+        });
+
+        $this->artisan('check:renewal')->assertExitCode(0);
+
+        $this->assertSame(1500, (int)$broken->fresh()->balance);
+        $this->assertSame(0, \DB::table('v2_balance_log')->where('user_id', $broken->id)->count(), 'rolled back: no ledger row');
+        $row = \DB::table('v2_balance_log')->where('user_id', $ok->id)->where('reason', 'auto_renew')->first();
+        $this->assertNotNull($row, 'later renewal is recorded in the ledger');
+        $this->assertSame(-1000, (int)$row->delta);
+        $this->assertSame(500, (int)$row->balance_after);
+    }
 }
