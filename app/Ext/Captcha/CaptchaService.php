@@ -61,7 +61,8 @@ class CaptchaService
         if (!in_array($scene, self::SCENES, true)) {
             return false;
         }
-        return (bool)(int)config('v2board.captcha_scene_' . $scene, self::sceneDefault($scene));
+        $value = config('v2board.captcha_scene_' . $scene);
+        return (bool)(int)($value === null || $value === '' ? self::sceneDefault($scene) : $value);
     }
 
     /**
