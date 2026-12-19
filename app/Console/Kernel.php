@@ -45,6 +45,9 @@ class Kernel extends ConsoleKernel
         $schedule->command('horizon:snapshot')->everyFiveMinutes();
         // audit
         $schedule->command('audit:cleanup')->dailyAt('3:17');
+        // notify
+        $schedule->command('notify:remindTelegram')->dailyAt('11:30');
+        $schedule->command('webhook:cleanup')->dailyAt('3:27');
     }
 
     /**
