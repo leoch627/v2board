@@ -52,6 +52,9 @@ class Kernel extends ConsoleKernel
         // nodes (alerts do nothing unless enabled in ext settings)
         $schedule->command('nodes:check')->everyMinute()->withoutOverlapping();
         $schedule->command('nodes:cleanup')->dailyAt('3:37');
+        // account
+        $schedule->command('account:process-deletions')->hourly()->withoutOverlapping();
+        $schedule->command('ticket-attachment:cleanup')->dailyAt('3:41');
     }
 
     /**
