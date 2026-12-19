@@ -314,6 +314,7 @@ class OAuthAccountService
             self::attach($user, $identity);
             return $user;
         });
+        \App\Ext\Notify\CoreEvents::userRegistered($user, 'oauth:' . $identity->provider);
 
         if ($ipLimit) {
             Cache::put($ipKey, $ipCount + 1, (int)config('v2board.register_limit_expire', 60) * 60);
