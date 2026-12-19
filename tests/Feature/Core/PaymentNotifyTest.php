@@ -79,6 +79,23 @@ class PaymentNotifyTest extends CoreTestCase
         $this->assertNull($user->fresh()->plan_id);
     }
 
+    public function testNonSuccessStatusFailsCleanly()
+    {
+        // EPay::notify returns the string 'fail' for a non-success status; the controller
+        // must answer with its own 500 instead of crashing on a string offset (TypeError)
+        $payment = $this->createEpayPayment();
+        [, , $order] = $this->pendingOrder();
+        $params = $this->epaySign($this->epayNotifyParams($order, ['trade_status' => 'WAIT_BUYER_PAY']));
+        $this->withoutExceptionHandling();
+        try {
+            $this->notify($payment, $params);
+            $this->fail('expected an HTTP 500');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            $this->assertSame(500, $e->getStatusCode());
+        }
+        $this->assertSame(0, (int)$order->fresh()->status);
+    }
+
     public function testUnderpaidNotifyIsRejected()
     {
         $payment = $this->createEpayPayment();
