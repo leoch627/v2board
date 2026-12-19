@@ -13,6 +13,9 @@ class EventServiceProvider extends ServiceProvider
      * @var array
      */
     protected $listen = [
+        // ext: account (database/ext/80-account.sql)
+        'ext.user.login' => [\App\Ext\Account\Listeners\CancelDeletionOnLogin::class],
+        'eloquent.created: App\Models\TicketMessage' => [\App\Ext\TicketAttachment\Listeners\BindStagedAttachments::class],
     ];
 
     /**

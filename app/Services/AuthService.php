@@ -32,6 +32,8 @@ class AuthService
             'ua' => $request->userAgent(),
             'auth_data' => $authData
         ]);
+        // ext: lets features react to logins (e.g. account deletion grace period is cancelled)
+        \Illuminate\Support\Facades\Event::dispatch('ext.user.login', [['user_id' => (int)$this->user->id, 'ip' => $request->ip()]]);
         return [
             'token' => $this->user->token,
             'is_admin' => $this->user->is_admin,
