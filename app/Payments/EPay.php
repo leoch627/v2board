@@ -78,9 +78,14 @@ class EPay {
             return('fail');
         }
 
-        return [
+        $result = [
             'trade_no' => $params['out_trade_no'],
             'callback_no' => $params['trade_no']
         ];
+        if (isset($params['money']) && is_numeric($params['money'])) {
+            // paid amount in cents, checked against the order by PaymentController
+            $result['amount'] = (int)round(((float)$params['money']) * 100);
+        }
+        return $result;
     }
 }

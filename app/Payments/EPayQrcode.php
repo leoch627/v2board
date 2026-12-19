@@ -135,6 +135,7 @@ class EPayQrcode
         return [
             'trade_no' => (string) $params['out_trade_no'],
             'callback_no' => (string) $params['trade_no'],
+            'amount' => (isset($params['money']) && is_numeric($params['money'])) ? (int)round(((float)$params['money']) * 100) : null,
         ];
     }
 

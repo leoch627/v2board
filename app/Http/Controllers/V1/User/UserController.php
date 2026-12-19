@@ -424,7 +424,7 @@ class UserController extends Controller
         $order->total_amount = $transferAmount;
 
         $orderService->setOrderType($user);
-        $orderService->setInvite($user);
+        // no setInvite(): moving commission into balance is not a purchase and must not earn the inviter commission
 
         $affected = User::where('id', $user->id)
             ->where('commission_balance', '>=', $transferAmount)

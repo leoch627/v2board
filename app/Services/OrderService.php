@@ -306,6 +306,8 @@ class OrderService
 
     private function buyByPeriod(Order $order, Plan $plan)
     {
+        // one-time plan (no expiry) switching to a periodic plan: decide before expired_at is overwritten
+        $fromOneTime = $this->user->expired_at === NULL;
         // change plan process
         if ((int)$order->type === 3) {
             $this->user->expired_at = time();
@@ -313,7 +315,7 @@ class OrderService
         $this->user->transfer_enable = $plan->transfer_enable * 1073741824;
         $this->user->device_limit = $plan->device_limit;
         // 从一次性转换到循环
-        if ($this->user->expired_at === NULL) $this->buyByResetTraffic();
+        if ($fromOneTime) $this->buyByResetTraffic();
         // 新购
         if ($order->type === 1) $this->buyByResetTraffic();
 
