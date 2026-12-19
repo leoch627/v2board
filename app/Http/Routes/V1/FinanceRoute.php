@@ -15,6 +15,9 @@ class FinanceRoute
             'middleware' => ['admin', 'log'],
         ], function ($router) {
             $router->get('/ext/finance/ledger/fetch', 'V1\\Admin\\BalanceLedgerController@fetch');
+            $router->get('/ext/finance/refund/order', 'V1\\Admin\\OrderRefundController@order');
+            $router->post('/ext/finance/refund/create', 'V1\\Admin\\OrderRefundController@create');
+            $router->get('/ext/finance/refund/fetch', 'V1\\Admin\\OrderRefundController@fetch');
         });
         $router->group([
             'prefix' => 'user',
