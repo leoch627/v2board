@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Ext\Finance\CouponRules;
 use App\Models\Coupon;
 use App\Models\Order;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,7 @@ class CouponService
         if ($order->discount_amount > $order->total_amount) {
             $order->discount_amount = $order->total_amount;
         }
+        CouponRules::recordUsage($order, $this->coupon);
         if ($this->coupon->limit_use !== NULL) {
             if ($this->coupon->limit_use <= 0) return false;
             $this->coupon->limit_use = $this->coupon->limit_use - 1;
@@ -113,5 +115,6 @@ class CouponService
                 ]));
             }
         }
+        CouponRules::check($this->coupon, $this->userId, $this->planId, $this->period);
     }
 }

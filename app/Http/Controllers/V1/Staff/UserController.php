@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Staff;
 
+use App\Ext\Finance\BalanceLedger;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UserSendMail;
 use App\Http\Requests\Staff\UserUpdate;
@@ -9,6 +10,7 @@ use App\Jobs\SendEmailJob;
 use App\Models\Plan;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
@@ -52,7 +54,14 @@ class UserController extends Controller
         }
 
         try {
-            $user->update($params);
+            DB::transaction(function () use ($user, $params, $request) {
+                $user = User::lockForUpdate()->find($user->id);
+                $oldBalance = (int)$user->balance;
+                $user->update($params);
+                if (array_key_exists('balance', $params) && (int)$params['balance'] !== $oldBalance) {
+                    BalanceLedger::changed($user->id, (int)$params['balance'] - $oldBalance, 'admin_adjust', 'user', $user->id, (int)$request->user['id'], (int)$params['balance']);
+                }
+            });
         } catch (\Exception $e) {
             abort(500, '保存失败');
         }
