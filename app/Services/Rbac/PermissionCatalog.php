@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Route as RouteFacade;
  *      use 'any' for endpoints every admin may call (only for harmless self-info);
  *   2. self::OVERRIDES below for core routes ("METHOD path" => permission).
  *
+ * Horizon's dashboard routes (horizon.path, admin middleware) map to system.read/write.
  * A route that cannot be mapped (outside the secure path, route parameters in
  * the resource, malformed override) is "uncatalogued" and DENIED to
  * role-limited admins. Super admins are never checked.
@@ -77,7 +78,8 @@ class PermissionCatalog
 
     public static function isAdminRoute(Route $route): bool
     {
-        return in_array('admin', $route->gatherMiddleware(), true);
+        // action middleware only: gatherMiddleware() would instantiate every controller
+        return in_array('admin', (array)$route->middleware(), true);
     }
 
     public static function method(Route $route): string
@@ -107,8 +109,17 @@ class PermissionCatalog
     public static function forRoute(Route $route): ?array
     {
         $path = self::relativePath($route);
-        if ($path === null) return null;
         $method = self::method($route);
+        if ($path === null) {
+            // Horizon dashboard (config horizon.path, middleware admin): queue monitor => system
+            $horizon = trim((string)config('horizon.path', 'horizon'), '/');
+            $uri = trim($route->uri(), '/');
+            if ($horizon !== '' && ($uri === $horizon || strpos($uri, $horizon . '/') === 0)) {
+                $level = $method === 'GET' ? 'read' : 'write';
+                return ['method' => $method, 'path' => $uri, 'resource' => 'system', 'level' => $level, 'permission' => 'system.' . $level];
+            }
+            return null;
+        }
         $declared = $route->getAction('rbac');
         if ($declared === null) {
             $declared = self::OVERRIDES[$method . ' ' . $path] ?? null;
