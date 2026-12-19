@@ -78,7 +78,10 @@
             }
             return res.json().then(function (json) {
                 if (!res.ok) {
-                    var msg = json && (json.message || (json.errors && Object.values(json.errors)[0])) || ('HTTP ' + res.status);
+                    // a 422 from Laravel carries the generic "The given data was invalid." plus per-field errors: show the first field error
+                    var firstError = json && json.errors && Object.values(json.errors)[0];
+                    var generic = json && json.message === 'The given data was invalid.';
+                    var msg = json && ((generic && firstError) || json.message || firstError) || ('HTTP ' + res.status);
                     if (Array.isArray(msg)) msg = msg[0];
                     var err = new Error(msg);
                     err.status = res.status; err.body = json;
