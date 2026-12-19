@@ -42,12 +42,12 @@ abstract class RbacTestCase extends DatabaseTestCase
 
     protected function adminGet(User $user, string $path, array $query = []): TestResponse
     {
-        return $this->withHeaders($this->asUser($user))->getJson($this->api($path) . ($query ? '?' . http_build_query($query) : ''));
+        return $this->getJson($this->api($path) . ($query ? '?' . http_build_query($query) : ''), $this->asUser($user));
     }
 
     protected function adminPost(User $user, string $path, array $data = []): TestResponse
     {
-        return $this->withHeaders($this->asUser($user))->postJson($this->api($path), $data);
+        return $this->postJson($this->api($path), $data, $this->asUser($user));
     }
 
     protected function assertDenied(TestResponse $response, ?string $permission = null): void

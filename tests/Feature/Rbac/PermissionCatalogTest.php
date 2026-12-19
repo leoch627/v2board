@@ -100,9 +100,9 @@ class PermissionCatalogTest extends RbacTestCase
         });
         $this->assertContains('GET api/v1/rogue/thing', PermissionCatalog::build()['uncatalogued']);
         $everything = $this->roleAdmin(['*']);
-        $this->assertDenied($this->withHeaders($this->asUser($everything))->getJson('/api/v1/rogue/thing'), 'uncatalogued');
+        $this->assertDenied($this->getJson('/api/v1/rogue/thing', $this->asUser($everything)), 'uncatalogued');
         $super = $this->createAdmin();
-        $this->withHeaders($this->asUser($super))->getJson('/api/v1/rogue/thing')->assertOk();
+        $this->getJson('/api/v1/rogue/thing', $this->asUser($super))->assertOk();
     }
 
     public function testMalformedRouteOverrideIsUncatalogued()

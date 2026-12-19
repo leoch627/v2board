@@ -120,10 +120,10 @@ class RbacEnforcementTest extends RbacTestCase
         $role = $this->makeRole(['plan.read']);
         $admin = $this->assignRole($this->createAdmin(), $role);
         $headers = $this->asUser($admin);
-        $this->withHeaders($headers)->getJson($this->api('/plan/fetch'))->assertOk();
+        $this->getJson($this->api('/plan/fetch'), $headers)->assertOk();
         $role->permissions = [];
         $role->save();
-        $this->assertDenied($this->withHeaders($headers)->getJson($this->api('/plan/fetch')), 'plan.read');
+        $this->assertDenied($this->getJson($this->api('/plan/fetch'), $headers), 'plan.read');
     }
 
     public function testRoleAdminNeverSeesPasswordHashes()
@@ -186,9 +186,9 @@ class RbacEnforcementTest extends RbacTestCase
         $super = $this->createAdmin(['email' => 'boss@example.com']);
         $normal = $this->createUser(['email' => 'bossy@example.com']);
         // form encoded, like the admin bundle
-        $this->withHeaders($this->asUser($editor))->post($this->api('/user/ban'), [
+        $this->post($this->api('/user/ban'), [
             'filter' => [['key' => 'email', 'condition' => '模糊', 'value' => 'boss']],
-        ])->assertOk();
+        ], $this->asUser($editor))->assertOk();
         $this->assertSame(1, (int)$normal->fresh()->banned);
         $this->assertSame(0, (int)$super->fresh()->banned);
 
