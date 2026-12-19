@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\V1\User;
 
 use App\Ext\Finance\BalanceLedger;
+use App\Ext\Finance\CouponRules;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\OrderSave;
 use App\Models\Order;
@@ -230,6 +231,7 @@ class OrderController extends Controller
         }
         $payment = Payment::find($method);
         if (!$payment || $payment->enable !== 1) abort(500, __('Payment method is not available'));
+        CouponRules::checkPayment($order, (int)$payment->id);
         $paymentService = new PaymentService($payment->payment, $payment->id);
         $order->handling_amount = NULL;
         if ($payment->handling_fee_fixed || $payment->handling_fee_percent) {

@@ -20,6 +20,9 @@ class FinanceRoute
             $router->get('/ext/finance/refund/fetch', 'V1\\Admin\\OrderRefundController@fetch');
             $router->get('/ext/finance/report/fetch', 'V1\\Admin\\FinanceReportController@fetch');
             $router->get('/ext/finance/report/export', 'V1\\Admin\\FinanceReportController@export');
+            $router->get('/ext/finance/coupon/summary', 'V1\\Admin\\CouponRuleController@summary');
+            $router->post('/ext/finance/coupon/rule/save', 'V1\\Admin\\CouponRuleController@save');
+            $router->get('/ext/finance/coupon/orders', 'V1\\Admin\\CouponRuleController@orders');
         });
         $router->group([
             'prefix' => 'user',
