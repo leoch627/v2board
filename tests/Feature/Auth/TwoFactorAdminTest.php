@@ -125,4 +125,13 @@ class TwoFactorAdminTest extends TwoFactorTestCase
             $this->assertStringNotContainsString($code, $rows);
         }
     }
+
+    public function testArtisanResetCommand()
+    {
+        $admin = $this->createAdmin(['email' => 'lost-phone@example.com']);
+        $this->enrol($admin);
+        $this->artisan('ext:2fa-reset', ['email' => 'lost-phone@example.com'])->assertExitCode(0);
+        $this->assertFalse(TwoFactorService::isEnabled($admin));
+        $this->artisan('ext:2fa-reset', ['email' => 'nobody@example.com'])->assertExitCode(1);
+    }
 }
