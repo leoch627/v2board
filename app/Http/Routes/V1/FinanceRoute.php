@@ -18,6 +18,8 @@ class FinanceRoute
             $router->get('/ext/finance/refund/order', 'V1\\Admin\\OrderRefundController@order');
             $router->post('/ext/finance/refund/create', 'V1\\Admin\\OrderRefundController@create');
             $router->get('/ext/finance/refund/fetch', 'V1\\Admin\\OrderRefundController@fetch');
+            $router->get('/ext/finance/report/fetch', 'V1\\Admin\\FinanceReportController@fetch');
+            $router->get('/ext/finance/report/export', 'V1\\Admin\\FinanceReportController@export');
         });
         $router->group([
             'prefix' => 'user',
