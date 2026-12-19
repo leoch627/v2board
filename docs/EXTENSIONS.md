@@ -51,3 +51,26 @@ own database name:
     mysql -uroot -p123456 v2board_dev < database/install.sql
     php artisan tinker  # or apply database/ext via \App\Utils\ExtSchema::apply()
     php -S 127.0.0.1:8000 -t public tests/server-router.php
+
+## Database backup (`v2board:backup`)
+
+    php artisan v2board:backup [--no-upload] [--driver=auto|mysqldump|php]
+
+Writes `storage/backups/v2board-backup-YYYYmmdd-HHMMSS.sql.gz` (directory
+configurable, never inside `public/`), optionally uploads it to S3 / R2 /
+MinIO (hand-rolled SigV4, `app/Ext/Backup`), then prunes old copies locally
+and, if configured, remotely (only objects named like our backups). Settings
+are in the "数据库备份" group (`app/Ext/Settings/BackupSettings.php`); the
+daily schedule in `app/Console/Kernel.php` only runs when `backup_enable` is
+on, so `schedule:run` must be in cron. Restore with
+`gunzip -c file.sql.gz | mysql <db>`.
+
+Events: `ext.backup.completed {file, size, driver, uploaded, remote_key, started_at}`
+and `ext.backup.failed {error, started_at}`.
+
+## Core regression tests
+
+`tests/Feature/Core` covers the money paths of the core (payment notify,
+order types, plan-change surplus/refund, deposit bonus, commission,
+auto-renewal, subscription, token2Login). `.github/workflows/ci.yml` runs the
+whole suite on PHP 8.1 and 8.3 with MariaDB and Redis.
