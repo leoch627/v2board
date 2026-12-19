@@ -179,6 +179,7 @@ return [
                     'send_email',
                     'send_email_mass',
                     'send_telegram',
+                    'ext_webhook',
                 ],
                 'balance' => 'auto',
                 'minProcesses' => 1,

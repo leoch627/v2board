@@ -24,6 +24,7 @@ class EventServiceProvider extends ServiceProvider
     {
         parent::boot();
 
-        //
+        // area notify: outgoing webhooks for every ext.* event
+        \App\Ext\Webhook\WebhookService::register();
     }
 }

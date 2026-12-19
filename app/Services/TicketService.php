@@ -57,6 +57,7 @@ class TicketService {
             abort(500, '工单回复失败');
         }
         DB::commit();
+        \App\Ext\Notify\CoreEvents::ticketReplied($ticket, (int)$userId, true);
         $this->sendEmailNotify($ticket, $ticketMessage);
     }
 

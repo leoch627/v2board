@@ -260,6 +260,7 @@ class OrderService
         $order->paid_at = time();
         $order->callback_no = $callbackNo;
         if (!$order->save()) return false;
+        \App\Ext\Notify\CoreEvents::orderPaid($order);
         try {
             OrderHandleJob::dispatch($order->trade_no);
         } catch (\Exception $e) {
