@@ -44,6 +44,7 @@ class CheckRenewal extends Command
         //$mailService = new MailService();
         foreach ($users as $user) {
             if ($user->auto_renewal && $user->plan_id !== NULL && $user->expired_at !== NULL && $user->expired_at > time() && $user->expired_at - time() < 86400 * 2) {
+                $baseLevel = DB::transactionLevel();
                 try {
                     $latestOrder = Order::where('user_id', $user->id)
                         ->where('period', '!=', 'reset_price')
@@ -98,12 +99,23 @@ class CheckRenewal extends Command
                     DB::commit();
                     //$mailService->remindAutorenewal($user);
                 } catch (\Exception $e) {
-                    $user->auto_renewal = 0;
-                    if(!$user->save()){
-                        info('用户自动续费失败,调整设置失败', [$e->getMessage() , $user]);
-                    } else {
-                        info('用户自动续费失败,已关闭自动续费', [$user]);
-                    };
+                    // 续费中途抛错时事务可能还开着：不回滚的话后面每个用户的事务都嵌套在里面，
+                    // 命令结束时连接关闭会把这一轮之后的续费一起回滚
+                    while (DB::transactionLevel() > $baseLevel) {
+                        DB::rollBack();
+                    }
+                    // 内存里的模型可能已扣过余额、延长过到期时间，重新读一份，只关闭自动续费
+                    $fresh = User::find($user->id);
+                    $saved = false;
+                    if ($fresh) {
+                        $fresh->auto_renewal = 0;
+                        $saved = $fresh->save();
+                    }
+                    // 只记用户 ID 和原因，不把整条用户记录（密码哈希、订阅 token）写进日志
+                    info($saved ? '用户自动续费失败,已关闭自动续费' : '用户自动续费失败,调整设置失败', [
+                        'user_id' => $user->id,
+                        'error' => $e->getMessage(),
+                    ]);
                 }
             }
         }
