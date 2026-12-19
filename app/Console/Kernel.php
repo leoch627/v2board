@@ -45,6 +45,9 @@ class Kernel extends ConsoleKernel
         $schedule->command('horizon:snapshot')->everyFiveMinutes();
         // audit
         $schedule->command('audit:cleanup')->dailyAt('3:17');
+        // nodes (alerts do nothing unless enabled in ext settings)
+        $schedule->command('nodes:check')->everyMinute()->withoutOverlapping();
+        $schedule->command('nodes:cleanup')->dailyAt('3:37');
     }
 
     /**

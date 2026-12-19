@@ -41,6 +41,11 @@ class CheckServer extends Command
      */
     public function handle()
     {
+        // extension "nodes": configurable offline/recovery alerts replace the legacy check when enabled
+        if (\App\Ext\Nodes\NodeAlertService::offlineEnabled()) {
+            (new \App\Ext\Nodes\NodeAlertService())->run();
+            return;
+        }
         $this->checkOffline();
     }
 
