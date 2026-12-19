@@ -383,6 +383,25 @@ class BackupCommandTest extends DatabaseTestCase
         $this->assertStringNotContainsString('test-secret-key', $response->getContent());
     }
 
+    public function testAdminStatusEndpoint()
+    {
+        $this->artisan('v2board:backup')->assertExitCode(0);
+        $admin = $this->createAdmin();
+        $url = '/api/v1/' . $this->adminPath() . '/ext/backup/status';
+
+        $response = $this->getJson($url, $this->asUser($admin));
+        $response->assertOk();
+        $response->assertJsonPath('data.enabled', 0);
+        $response->assertJsonPath('data.last_run.ok', true);
+        $response->assertJsonPath('data.s3_bucket', 'my-backups');
+        $this->assertCount(1, $response->json('data.local_backups'));
+        $this->assertStringNotContainsString('test-secret-key', $response->getContent());
+        $this->assertStringNotContainsString('AKIDTEST', $response->getContent());
+
+        $this->getJson($url, $this->asUser($this->createUser()))->assertStatus(403);
+        $this->getJson($url)->assertStatus(403);
+    }
+
     public function testSettingsValidation()
     {
         $this->expectException(\Illuminate\Validation\ValidationException::class);
