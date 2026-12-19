@@ -45,6 +45,10 @@ class Kernel extends ConsoleKernel
         $schedule->command('horizon:snapshot')->everyFiveMinutes();
         // audit
         $schedule->command('audit:cleanup')->dailyAt('3:17');
+        // database backup (ext: backup)
+        if ((int)config('v2board.backup_enable', 0)) {
+            $schedule->command('v2board:backup')->dailyAt(\App\Ext\Settings\BackupSettings::scheduleTime())->withoutOverlapping(720);
+        }
     }
 
     /**
