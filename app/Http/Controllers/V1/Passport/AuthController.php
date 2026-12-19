@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\V1\Passport;
 
+use App\Ext\Captcha\CaptchaService;
+use App\Ext\TwoFactor\TwoFactorService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Passport\AuthForget;
 use App\Http\Requests\Passport\AuthLogin;
@@ -30,13 +32,7 @@ class AuthController extends Controller
                 ]));
             }
         }
-        if ((int)config('v2board.recaptcha_enable', 0)) {
-            $recaptcha = new ReCaptcha(config('v2board.recaptcha_key'));
-            $recaptchaResp = $recaptcha->verify($request->input('recaptcha_data'));
-            if (!$recaptchaResp->isSuccess()) {
-                abort(500, __('Invalid code is incorrect'));
-            }
-        }
+        CaptchaService::check('register', $request); // ext/auth: reCAPTCHA / Turnstile / hCaptcha
         if ((int)config('v2board.email_whitelist_enable', 0)) {
             if (!Helper::emailSuffixVerify(
                 $request->input('email'),
@@ -140,6 +136,7 @@ class AuthController extends Controller
     {
         $email = $request->input('email');
         $password = $request->input('password');
+        CaptchaService::check('login', $request); // ext/auth
 
         if ((int)config('v2board.password_limit_enable', 1)) {
             $passwordErrorCount = (int)Cache::get(CacheKey::get('PASSWORD_ERROR_LIMIT', $email), 0);
@@ -172,6 +169,10 @@ class AuthController extends Controller
 
         if ($user->banned) {
             abort(500, __('Your account has been suspended'));
+        }
+        // ext/auth: 2FA users get a challenge instead of auth_data
+        if ($challenge = TwoFactorService::challengeResponse($user)) {
+            return $challenge;
         }
 
         $authService = new AuthService($user);
@@ -212,6 +213,10 @@ class AuthController extends Controller
                 abort(500, __('Your account has been suspended'));
             }
             Cache::forget($key);
+            // ext/auth: quick login / mail link / OAuth login of a 2FA user still needs the code
+            if ($challenge = TwoFactorService::challengeResponse($user)) {
+                return $challenge;
+            }
             $authService = new AuthService($user);
             return response([
                 'data' => $authService->generateAuthData($request)
@@ -246,6 +251,7 @@ class AuthController extends Controller
         $email     = $request->input('email');
         $inputCode = $request->input('email_code');
         $password  = $request->input('password');
+        CaptchaService::check('forget', $request); // ext/auth
 
         if (!is_string($email) || !is_string($inputCode) || !is_string($password)) {
             abort(500, __('Incorrect email verification code'));

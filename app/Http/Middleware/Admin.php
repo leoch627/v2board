@@ -21,6 +21,7 @@ class Admin
 
         $user = AuthService::decryptAuthData($authorization);
         if (!$user || !$user['is_admin']) abort(403, '未登录或登陆已过期');
+        \App\Ext\TwoFactor\AdminGuard::check($request, $user); // ext/auth: force 2FA for admins
         $request->merge([
             'user' => $user
         ]);

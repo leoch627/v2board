@@ -36,13 +36,7 @@ class CommController extends Controller
         }
         RateLimiter::hit($ip, 60);
 
-        if ((int)config('v2board.recaptcha_enable', 0)) {
-            $recaptcha = new ReCaptcha(config('v2board.recaptcha_key'));
-            $recaptchaResp = $recaptcha->verify($request->input('recaptcha_data'));
-            if (!$recaptchaResp->isSuccess()) {
-                abort(500, __('Invalid code is incorrect'));
-            }
-        }
+        \App\Ext\Captcha\CaptchaService::check('email_verify', $request); // ext/auth: reCAPTCHA / Turnstile / hCaptcha
         $email = $request->input('email');
         $cacheKeyEmail = strtolower(trim((string)$email));
         $isforget = $request->input('isforget');
