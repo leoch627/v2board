@@ -38,4 +38,22 @@ class ExtSettingsTest extends DatabaseTestCase
             "ALTER TABLE a ADD y int COMMENT 'p;q'",
         ], ExtSchema::statements($sql));
     }
+
+    public function testPasswordFieldsAreMaskedAndKeptWhenEmpty()
+    {
+        $admin = $this->createAdmin();
+        $base = '/api/v1/' . $this->adminPath() . '/ext/settings';
+        $this->postJson($base . '/save', ['oauth_github_client_secret' => 's3cr3t-value'], $this->asUser($admin))->assertOk();
+        $this->assertSame('s3cr3t-value', config('v2board.oauth_github_client_secret'));
+
+        $body = $this->getJson($base . '/fetch', $this->asUser($admin))->assertOk()->getContent();
+        $this->assertStringNotContainsString('s3cr3t-value', $body);
+        $group = collect(json_decode($body, true)['data'])->firstWhere('group', 'oauth');
+        $this->assertTrue($group['fields']['oauth_github_client_secret']['has_value']);
+        $this->assertSame('', $group['fields']['oauth_github_client_secret']['value']);
+
+        // saving the form with the secret left empty keeps the stored secret
+        $this->postJson($base . '/save', ['oauth_github_client_secret' => '', 'oauth_github_enable' => 1], $this->asUser($admin))->assertOk();
+        $this->assertSame('s3cr3t-value', config('v2board.oauth_github_client_secret'));
+    }
 }

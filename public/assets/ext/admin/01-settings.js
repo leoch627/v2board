@@ -22,7 +22,10 @@ V2Ext.register({
                         def.options = Object.keys(f.options || {}).map(function (k) { return { value: k, label: f.options[k] }; });
                     } else if (type === 'textarea') def.type = 'textarea';
                     else if (type === 'json') { def.type = 'textarea'; def.value = value === null || value === undefined ? '' : JSON.stringify(value, null, 2); def.rows = 6; }
-                    else if (type === 'password') def.type = 'password';
+                    else if (type === 'password') {
+                        def.type = 'password';
+                        def.placeholder = f.has_value ? '已设置（留空则保持不变）' : '未设置';
+                    }
                     else if (type === 'number') def.type = 'number';
                     return def;
                 });

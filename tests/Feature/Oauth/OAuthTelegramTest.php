@@ -93,8 +93,9 @@ class OAuthTelegramTest extends OAuthTestCase
             ->assertStatus(400)->assertJsonPath('reason', 'invalid');
     }
 
-    public function testLegacyBotBindingCanLogIn()
+    public function testLegacyBotBindingCanLogInWhenEnabled()
     {
+        config(['v2board.oauth_telegram_legacy_login' => 1]);
         $user = $this->createUser(['telegram_id' => 777000]);
         $payload = $this->telegramPayload(['id' => 777000]);
         $url = $this->postJson('/api/v1/passport/oauth/telegram/callback', ['tg_auth' => json_encode($payload)])
@@ -102,9 +103,8 @@ class OAuthTelegramTest extends OAuthTestCase
         $this->assertStringContainsString('verify=', $url);
     }
 
-    public function testLegacyBotBindingLoginCanBeDisabled()
+    public function testLegacyBotBindingCannotLogInByDefault()
     {
-        config(['v2board.oauth_telegram_legacy_login' => 0]);
         $this->createUser(['telegram_id' => 777000]);
         $payload = $this->telegramPayload(['id' => 777000]);
         $this->postJson('/api/v1/passport/oauth/telegram/callback', ['tg_auth' => json_encode($payload)])
@@ -113,6 +113,7 @@ class OAuthTelegramTest extends OAuthTestCase
 
     public function testAmbiguousLegacyBindingIsRejected()
     {
+        config(['v2board.oauth_telegram_legacy_login' => 1]);
         $this->createUser(['telegram_id' => 777000]);
         $this->createUser(['telegram_id' => 777000]);
         $payload = $this->telegramPayload(['id' => 777000]);

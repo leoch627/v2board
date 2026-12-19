@@ -160,7 +160,7 @@ class OAuthAccountService
             return $user;
         }
 
-        if ($identity->provider === 'telegram' && (int)OAuthManager::setting('oauth_telegram_legacy_login', 1)) {
+        if ($identity->provider === 'telegram' && (int)OAuthManager::setting('oauth_telegram_legacy_login', 0)) {
             $telegramId = filter_var($identity->id, FILTER_VALIDATE_INT);
             if ($telegramId === false) return null;
             $users = User::where('telegram_id', $telegramId)->limit(2)->get();

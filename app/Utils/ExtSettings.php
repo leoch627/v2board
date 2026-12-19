@@ -73,7 +73,13 @@ class ExtSettings
     {
         return array_map(function ($group) {
             foreach ($group['fields'] as $key => &$field) {
-                $field['value'] = config('v2board.' . $key, $field['default'] ?? null);
+                $value = config('v2board.' . $key, $field['default'] ?? null);
+                if (($field['type'] ?? 'text') === 'password') {
+                    // never send secrets back to the browser
+                    $field['has_value'] = $value !== null && $value !== '';
+                    $value = '';
+                }
+                $field['value'] = $value;
                 unset($field['rules']);
             }
             return $group;
@@ -90,6 +96,9 @@ class ExtSettings
             if (!array_key_exists($key, $input)) continue;
             $value = $input[$key];
             $type = $field['type'] ?? 'text';
+            if ($type === 'password' && ($value === null || $value === '')) {
+                continue; // empty secret field = keep the stored value
+            }
             if ($type === 'switch') {
                 $value = (int)(bool)$value;
             } elseif ($type === 'number' && $value !== null && $value !== '') {

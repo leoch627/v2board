@@ -79,7 +79,8 @@ class OAuthAdminTest extends OAuthTestCase
         $group = collect($groups)->firstWhere('group', 'oauth');
         $this->assertNotNull($group);
         $this->assertSame('password', $group['fields']['oauth_github_client_secret']['type']);
-        $this->assertSame(1, $group['fields']['oauth_telegram_legacy_login']['value'] ? 1 : 0);
+        // secure default: bot bindings (which only need the subscription URL) must not log in
+        $this->assertSame(0, $group['fields']['oauth_telegram_legacy_login']['value'] ? 1 : 0);
     }
 
     public function testSettingsValidation()

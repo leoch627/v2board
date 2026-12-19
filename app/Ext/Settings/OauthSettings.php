@@ -68,8 +68,8 @@ class OauthSettings
                 'oauth_telegram_legacy_login' => [
                     'label' => '允许机器人绑定的 Telegram 登录',
                     'type' => 'switch',
-                    'default' => 1,
-                    'help' => '开启后，已通过机器人 /bind 绑定 Telegram 的用户可直接使用 Telegram 登录。注意：机器人绑定只需订阅地址，订阅地址泄露的账户可能被他人绑定后登录；如有顾虑请关闭，用户需在用户中心重新绑定',
+                    'default' => 0,
+                    'help' => '默认关闭。开启后，已通过机器人 /bind 绑定 Telegram 的用户可直接使用 Telegram 登录。风险：机器人绑定只需订阅地址，订阅地址泄露的账户可能被他人绑定后直接登录。建议保持关闭，让用户在用户中心重新绑定 Telegram',
                 ],
                 'oauth_link_by_email' => [
                     'label' => '按已验证邮箱关联账户',
