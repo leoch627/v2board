@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Ext\Finance\BalanceLedger;
 use App\Jobs\OrderHandleJob;
 use App\Models\Order;
 use App\Models\Plan;
@@ -32,17 +33,19 @@ class OrderService
         $this->user = User::find($order->user_id);
         if ($order->type == 9) {
             DB::beginTransaction();
-            $this->user->balance += $order->total_amount + $this->getbounus($order->total_amount);
+            $bonus = $this->getbounus($order->total_amount);
+            $this->user->balance += $order->total_amount + $bonus;
 
             if (!$this->user->save()) {
                 DB::rollBack();
                 abort(500, '充值失败');
             }
-            $order->status = 3;
-            if (!$order->save()) {
+            if (!Order::where('id', $order->id)->where('status', 1)->update(['status' => 3])) {
                 DB::rollBack();
-                abort(500, '充值失败');
+                return;
             }
+            BalanceLedger::changed($this->user->id, $order->total_amount, 'deposit', 'order', $order->id, null, $this->user->balance - $bonus);
+            BalanceLedger::changed($this->user->id, $bonus, 'deposit_bonus', 'order', $order->id, null, $this->user->balance);
             DB::commit();
             return;
         }
@@ -92,10 +95,12 @@ class OrderService
             DB::rollBack();
             abort(500, '开通失败');
         }
-        $order->status = 3;
-        if (!$order->save()) {
+        if (!Order::where('id', $order->id)->where('status', 1)->update(['status' => 3])) {
             DB::rollBack();
-            abort(500, '开通失败');
+            return;
+        }
+        if ($order->refund_amount) {
+            BalanceLedger::changed($this->user->id, $order->refund_amount, 'surplus_refund', 'order', $order->id, null, $this->user->balance);
         }
 
         DB::commit();
@@ -262,6 +267,7 @@ class OrderService
         $order->paid_at = time();
         $order->callback_no = $callbackNo;
         if (!$order->save()) return false;
+        \App\Ext\Notify\CoreEvents::orderPaid($order);
         try {
             OrderHandleJob::dispatch($order->trade_no);
         } catch (\Exception $e) {
@@ -274,8 +280,13 @@ class OrderService
     {
         $order = $this->order;
         DB::beginTransaction();
-        $order->status = 2;
-        if (!$order->save()) {
+        $affected = Order::where('id', $order->id)
+            ->where('status', 0)
+            ->update([
+                'status' => 2
+            ]);
+
+        if ($affected !== 1) {
             DB::rollBack();
             return false;
         }
@@ -285,6 +296,7 @@ class OrderService
                 DB::rollBack();
                 return false;
             }
+            BalanceLedger::changed($order->user_id, $order->balance_amount, 'order_cancel_refund', 'order', $order->id);
         }
         DB::commit();
         return true;
@@ -303,6 +315,8 @@ class OrderService
 
     private function buyByPeriod(Order $order, Plan $plan)
     {
+        // one-time plan (no expiry) switching to a periodic plan: decide before expired_at is overwritten
+        $fromOneTime = $this->user->expired_at === NULL;
         // change plan process
         if ((int)$order->type === 3) {
             $this->user->expired_at = time();
@@ -310,7 +324,7 @@ class OrderService
         $this->user->transfer_enable = $plan->transfer_enable * 1073741824;
         $this->user->device_limit = $plan->device_limit;
         // 从一次性转换到循环
-        if ($this->user->expired_at === NULL) $this->buyByResetTraffic();
+        if ($fromOneTime) $this->buyByResetTraffic();
         // 新购
         if ($order->type === 1) $this->buyByResetTraffic();
 

@@ -13,6 +13,14 @@ class EventServiceProvider extends ServiceProvider
      * @var array
      */
     protected $listen = [
+        // ext: account (database/ext/80-account.sql)
+        'ext.user.login' => [\App\Ext\Account\Listeners\CancelDeletionOnLogin::class],
+        'eloquent.created: App\Models\TicketMessage' => [\App\Ext\TicketAttachment\Listeners\BindStagedAttachments::class],
+    ];
+
+    protected $subscribe = [
+        \App\Ext\Finance\FinanceListeners::class,
+        \App\Ext\Integration\CrossFeatureListeners::class,
     ];
 
     /**
@@ -24,6 +32,7 @@ class EventServiceProvider extends ServiceProvider
     {
         parent::boot();
 
-        //
+        // area notify: outgoing webhooks for every ext.* event
+        \App\Ext\Webhook\WebhookService::register();
     }
 }

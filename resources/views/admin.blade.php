@@ -28,6 +28,7 @@
 
 <body>
 <div id="root"></div>
+@include('ext.loader', ['extMode' => 'admin'])
 <script src="/assets/admin/vendors.async.js?v={{$version}}"></script>
 <script src="/assets/admin/components.async.js?v={{$version}}"></script>
 <script src="/assets/admin/umi.js?v={{$version}}"></script>

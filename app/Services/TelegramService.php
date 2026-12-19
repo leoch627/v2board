@@ -4,6 +4,7 @@ namespace App\Services;
 use App\Jobs\SendTelegramJob;
 use App\Models\User;
 use \Curl\Curl;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Mail\Markdown;
 
 class TelegramService {
@@ -110,10 +111,12 @@ class TelegramService {
 
     private function request(string $method, array $params = [])
     {
-        $curl = new Curl();
-        $curl->get($this->api . $method . '?' . http_build_query($params));
-        $response = $curl->response;
-        $curl->close();
+        // Laravel Http client (instead of php-curl-class) so tests can use Http::fake()
+        try {
+            $response = Http::timeout(10)->get($this->api . $method, $params)->object();
+        } catch (\Throwable $e) {
+            $response = null;
+        }
         if (!isset($response->ok)) abort(500, '请求失败');
         if (!$response->ok) {
             abort(500, '来自TG的错误：' . $response->description);

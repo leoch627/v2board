@@ -17,6 +17,16 @@ use Tests\TestCase;
  */
 class CheckRenewalTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        // Eloquent caches each model's column list (guardable columns) statically. These SQLite tables
+        // only have a few columns, so drop the cache or later MySQL tests silently lose attributes on create().
+        $property = new \ReflectionProperty(\Illuminate\Database\Eloquent\Model::class, 'guardableColumns');
+        $property->setAccessible(true);
+        $property->setValue(null, []);
+        parent::tearDown();
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

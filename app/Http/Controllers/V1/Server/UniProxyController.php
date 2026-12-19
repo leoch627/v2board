@@ -91,6 +91,20 @@ class UniProxyController extends Controller
         ]);
     }
 
+    // 后端上报负载（Xboard 兼容：cpu / mem / swap / disk），见 App\Ext\Nodes\NodeLoadService
+    public function status(Request $request)
+    {
+        $data = $request->json()->all();
+        if (empty($data)) {
+            $data = $request->all();
+        }
+        unset($data['token'], $data['node_id'], $data['node_type']);
+        \App\Ext\Nodes\NodeLoadService::report($this->nodeType, (int)$this->nodeInfo->id, $data);
+        return response([
+            'data' => true
+        ]);
+    }
+
     // 后端获取在线数据
     public function alivelist(Request $request)
     {
@@ -129,15 +143,32 @@ class UniProxyController extends Controller
         if (empty($data)) {
             $data = $_POST;
         }
+        if (empty($data)) {
+            return response([
+                'data' => true
+            ]);
+        }
         if (!is_array($data)) {
             return response([
                 'error' => 'Invalid online data format'
             ], 400);
         }
         $updateAt = time();
-        $cacheKeys = array_map(function ($uid) {
-            return 'ALIVE_IP_USER_' . $uid;
-        }, array_keys($data));
+
+        $cacheKeys = [];
+        $keyMap = [];
+        foreach ($data as $uid => $_) {
+            if (!is_numeric($uid)) continue;
+            $key = 'ALIVE_IP_USER_' . $uid;
+            $cacheKeys[] = $key;
+            $keyMap[$uid] = $key;
+        }
+
+        if (empty($cacheKeys)) {
+            return response([
+                'data' => true
+            ]);
+        }
 
         $cachedData = Cache::many($cacheKeys);
         $updates = [];
@@ -146,7 +177,7 @@ class UniProxyController extends Controller
             if (!is_numeric($uid) || !is_array($ips)) {
                 continue; // 跳过无效数据
             }
-            $key = 'ALIVE_IP_USER_' . $uid;
+            $key = $keyMap[$uid];
             $ips_array = $cachedData[$key] ?? [];
 
             // 更新节点数据

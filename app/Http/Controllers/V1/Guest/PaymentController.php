@@ -16,8 +16,8 @@ class PaymentController extends Controller
         try {
             $paymentService = new PaymentService($method, null, $uuid);
             $verify = $paymentService->notify($request->input());
-            if (!$verify) abort(500, 'verify error');
-            if (!$this->handle($verify['trade_no'], $verify['callback_no'])) {
+            if (!$verify || !is_array($verify)) abort(500, 'verify error');
+            if (!$this->handle($verify['trade_no'], $verify['callback_no'], $verify['amount'] ?? null)) {
                 abort(500, 'handle error');
             }
             return(isset($verify['custom_result']) ? $verify['custom_result'] : 'success');
@@ -26,13 +26,23 @@ class PaymentController extends Controller
         }
     }
 
-    private function handle($tradeNo, $callbackNo)
+    private function handle($tradeNo, $callbackNo, $paidAmount = null)
     {
         $order = Order::where('trade_no', $tradeNo)->first();
         if (!$order) {
             abort(500, 'order is not found');
         }
         if ($order->status !== 0) return true;
+        if ($paidAmount !== null) {
+            // gateways that report the paid amount must cover the whole order, handling fee included
+            $expected = (int)$order->total_amount + (int)($order->handling_amount ?? 0);
+            if ((int)$paidAmount < $expected) {
+                \Log::warning('payment notify amount lower than order', [
+                    'trade_no' => $tradeNo, 'paid' => (int)$paidAmount, 'expected' => $expected
+                ]);
+                return false;
+            }
+        }
         $orderService = new OrderService($order);
         if (!$orderService->paid($callbackNo)) {
             return false;

@@ -226,6 +226,7 @@ class UserService
         TrafficFetchJob::dispatch($data, $server, $protocol);
         StatUserJob::dispatch($data, $server, $protocol, 'd');
         StatServerJob::dispatch($data, $server, $protocol, 'd');
+        \App\Ext\Nodes\UserNodeTraffic::capture($server, $protocol, $data);
     }
 
     public static function getMaxId()

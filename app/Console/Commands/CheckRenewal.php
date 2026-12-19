@@ -1,5 +1,6 @@
 <?php
 namespace App\Console\Commands;
+use App\Ext\Finance\BalanceLedger;
 use App\Services\MailService;
 use App\Services\PlanService;
 use App\Services\OrderService;
@@ -96,6 +97,7 @@ class CheckRenewal extends Command
                         DB::rollback();
                         throw new Exception('自动续费失败');
                     }
+                    BalanceLedger::changed($user->id, -$periodPrice, 'auto_renew', 'order', $order->id, null, $user->balance);
                     DB::commit();
                     //$mailService->remindAutorenewal($user);
                 } catch (\Exception $e) {

@@ -93,6 +93,7 @@ class TicketController extends Controller
             ]);
 
             DB::commit();
+            \App\Ext\Notify\CoreEvents::ticketCreated($ticket);
             $this->sendNotify($ticket, $request->input('message'),$request->user['id']);
             return response([
                 'data' => true
@@ -133,6 +134,7 @@ class TicketController extends Controller
 		) {
             abort(500, __('Ticket reply failed'));
         }
+        \App\Ext\Notify\CoreEvents::ticketReplied($ticket, (int)$request->user['id'], false);
         $this->sendNotify($ticket, $request->input('message'), $request->user['id']);
         return response([
             'data' => true
@@ -214,6 +216,7 @@ class TicketController extends Controller
             abort(500, __('Failed to open ticket'));
         }
         DB::commit();
+        \App\Ext\Notify\CoreEvents::ticketCreated($ticket);
         $this->sendNotify($ticket, $message);
         return response([
             'data' => true
@@ -222,6 +225,8 @@ class TicketController extends Controller
 
     private function sendNotify(Ticket $ticket, string $message, $userid = null)
 	{
+		// nothing is sent when the bot is off: skip the ip-api.com lookup below too
+		if (!(int)config('v2board.telegram_bot_enable', 0)) return;
 		$telegramService = new TelegramService();
 		if (!empty($userid)) {
 			$user = User::find($userid);

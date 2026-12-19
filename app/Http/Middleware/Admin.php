@@ -21,9 +21,12 @@ class Admin
 
         $user = AuthService::decryptAuthData($authorization);
         if (!$user || !$user['is_admin']) abort(403, '未登录或登陆已过期');
+        \App\Ext\TwoFactor\AdminGuard::check($request, $user); // ext/auth: force 2FA for admins
         $request->merge([
             'user' => $user
         ]);
-        return $next($request);
+        // ext rbac: role-limited admins only reach permitted routes; super admins unaffected
+        \App\Services\Rbac\RbacGuard::authorize($request, $user);
+        return \App\Services\Rbac\RbacGuard::filterResponse($request, $next($request));
     }
 }

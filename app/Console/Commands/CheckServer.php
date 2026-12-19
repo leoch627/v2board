@@ -41,6 +41,11 @@ class CheckServer extends Command
      */
     public function handle()
     {
+        // extension "nodes": configurable offline/recovery alerts replace the legacy check when enabled
+        if (\App\Ext\Nodes\NodeAlertService::offlineEnabled()) {
+            (new \App\Ext\Nodes\NodeAlertService())->run();
+            return;
+        }
         $this->checkOffline();
     }
 
@@ -58,7 +63,7 @@ class CheckServer extends Command
                     $server['host']
                 );
                 $telegramService->sendMessageWithAdmin($message);
-                Cache::forget(CacheKey::get(sprintf("SERVER_%s_LAST_CHECK_AT", strtoupper($server['type'])), $server->id));
+                Cache::forget(CacheKey::get(sprintf("SERVER_%s_LAST_CHECK_AT", strtoupper($server['type'])), $server['id']));
             }
         }
     }

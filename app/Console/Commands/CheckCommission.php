@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Ext\Finance\BalanceLedger;
 use App\Models\CommissionLog;
 use Illuminate\Console\Command;
 use App\Models\Order;
@@ -97,7 +98,11 @@ class CheckCommission extends Command
             if (!$inviter) continue;
             if (!isset($commissionShareLevels[$l])) continue;
             $commissionBalance = $order->commission_balance * ($commissionShareLevels[$l] / 100);
-            if (!$commissionBalance) continue;
+            if (!$commissionBalance) {
+                // nothing for this level, but the next level is still this inviter's inviter
+                $inviteUserId = $inviter->invite_user_id;
+                continue;
+            }
             if ((int)config('v2board.withdraw_close_enable', 0)) {
                 $inviter->balance = $inviter->balance + $commissionBalance;
             } else {
@@ -106,6 +111,9 @@ class CheckCommission extends Command
             if (!$inviter->save()) {
                 DB::rollBack();
                 return false;
+            }
+            if ((int)config('v2board.withdraw_close_enable', 0)) {
+                BalanceLedger::changed($inviter->id, $commissionBalance, 'commission_income', 'order', $order->id, null, $inviter->balance);
             }
             if (!CommissionLog::create([
                 'invite_user_id' => $inviteUserId,
