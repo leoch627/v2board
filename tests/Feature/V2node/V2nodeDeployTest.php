@@ -88,12 +88,12 @@ class V2nodeDeployTest extends DatabaseTestCase
     public function testInstallCommand()
     {
         $this->assertSame(
-            "bash <(curl -fsSL 'https://raw.githubusercontent.com/leoch627/v2node/main/script/deploy.sh') --api-host 'https://panel.test' --api-key 'tok-123456' --node-id 3,5",
+            "curl -fsSL 'https://raw.githubusercontent.com/leoch627/v2node/main/script/deploy.sh' -o /tmp/v2node-deploy.sh && bash /tmp/v2node-deploy.sh --api-host 'https://panel.test' --api-key 'tok-123456' --node-id 3,5",
             DeployCommand::install([3, 5, 3])
         );
         config(['v2board.server_token' => "a'b", 'v2board.v2node_api_host' => 'https://node-api.test/', 'v2board.v2node_gh_proxy' => 'https://ghfast.top/']);
         $this->assertSame(
-            "bash <(curl -fsSL 'https://ghfast.top/https://raw.githubusercontent.com/leoch627/v2node/main/script/deploy.sh') --api-host 'https://node-api.test' --api-key 'a'\\''b' --node-id 7 --gh-proxy 'https://ghfast.top/'",
+            "curl -fsSL 'https://ghfast.top/https://raw.githubusercontent.com/leoch627/v2node/main/script/deploy.sh' -o /tmp/v2node-deploy.sh && bash /tmp/v2node-deploy.sh --api-host 'https://node-api.test' --api-key 'a'\\''b' --node-id 7 --gh-proxy 'https://ghfast.top/'",
             DeployCommand::install([7])
         );
     }
@@ -107,6 +107,14 @@ class V2nodeDeployTest extends DatabaseTestCase
         $nodes = collect($res->json('data'))->where('type', 'v2node')->keyBy('id');
         $this->assertStringContainsString('leoch627/v2node/main/script/deploy.sh', $nodes[$child->id]['install_command']);
         $this->assertStringEndsWith('--node-id ' . $parent->id, $nodes[$child->id]['install_command']);
+
+        // 父节点删除后，子节点按独立节点用自己的 ID
+        $parent->delete();
+        $res = $this->getJson('/api/v1/' . $this->adminPath() . '/server/manage/getNodes', $this->asUser($admin))->assertOk();
+        $nodes = collect($res->json('data'))->where('type', 'v2node')->keyBy('id');
+        $this->assertStringEndsWith('--node-id ' . $child->id, $nodes[$child->id]['install_command']);
+        $res = $this->getJson('/api/v1/' . $this->adminPath() . '/ext/v2node/deploy', $this->asUser($admin))->assertOk();
+        $this->assertNull($res->json('data.nodes.0.parent_id'));
     }
 
     public function testDeployEndpoint()

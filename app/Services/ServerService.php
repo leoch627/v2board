@@ -387,14 +387,15 @@ class ServerService
         $servers = ServerV2node::orderBy('sort', 'ASC')
             ->get()
             ->toArray();
+        $ids = array_flip(array_map('intval', array_column($servers, 'id')));
         foreach ($servers as $k => $v) {
             $servers[$k]['type'] = 'v2node';
             if (isset($v['padding_scheme'])) {
                 $servers[$k]['padding_scheme'] = json_encode($v['padding_scheme']);
             }
 
-            // 一键部署命令（leoch627/v2node 的 deploy.sh）：父节点用自己的 ID，子节点用父节点 ID
-            $deployId = !empty($v['parent_id']) ? (int) $v['parent_id'] : (int) $v['id'];
+            // 一键部署命令（leoch627/v2node 的 deploy.sh）：父节点用自己的 ID，子节点用父节点 ID（父节点已删除时用自己的 ID）
+            $deployId = (!empty($v['parent_id']) && isset($ids[(int) $v['parent_id']])) ? (int) $v['parent_id'] : (int) $v['id'];
             $servers[$k]['install_command'] = \App\Ext\V2node\DeployCommand::install([$deployId]);
         }
         return $servers;

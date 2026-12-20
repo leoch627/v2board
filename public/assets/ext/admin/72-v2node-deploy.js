@@ -17,6 +17,12 @@
         return (info.gh_proxy || '') + (info.script_url || '');
     }
 
+    // 先下载到临时文件再执行：不依赖 bash 的进程替换（dash 等也能粘贴），下载失败时不会静默成功
+    var SCRIPT_TMP = '/tmp/v2node-deploy.sh';
+    function fetchPrefix(info) {
+        return 'curl -fsSL ' + shQuote(scriptUrl(info)) + ' -o ' + SCRIPT_TMP + ' && bash ' + SCRIPT_TMP;
+    }
+
     // 子节点用父节点 ID 部署；去重并保持勾选顺序
     function deployIds(nodes) {
         var seen = {};
@@ -34,7 +40,7 @@
     function installCommand(info, nodes) {
         var ids = deployIds(nodes);
         if (!ids.length) return '';
-        var cmd = 'bash <(curl -fsSL ' + shQuote(scriptUrl(info)) + ')' +
+        var cmd = fetchPrefix(info) +
             ' --api-host ' + shQuote(info.api_host || PLACEHOLDER_HOST) +
             ' --api-key ' + shQuote(info.api_key || PLACEHOLDER_KEY) +
             ' --node-id ' + ids.join(',');
@@ -43,7 +49,7 @@
     }
 
     function actionCommand(info, action) {
-        var cmd = 'bash <(curl -fsSL ' + shQuote(scriptUrl(info)) + ') ' + action;
+        var cmd = fetchPrefix(info) + ' ' + action;
         if (info.gh_proxy) cmd += ' --gh-proxy ' + shQuote(info.gh_proxy);
         return cmd;
     }

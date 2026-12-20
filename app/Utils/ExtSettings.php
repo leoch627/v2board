@@ -138,5 +138,13 @@ class ExtSettings
             @opcache_reset();
         }
         Artisan::call('config:cache');
+        // 与系统配置保存一致：让常驻的 webman worker 重启以加载新配置，否则节点配置等接口仍读旧值
+        if (\Illuminate\Support\Facades\Cache::has('WEBMANPID')) {
+            $pid = \Illuminate\Support\Facades\Cache::get('WEBMANPID');
+            \Illuminate\Support\Facades\Cache::forget('WEBMANPID');
+            if (function_exists('posix_kill')) {
+                @posix_kill($pid, 15);
+            }
+        }
     }
 }
