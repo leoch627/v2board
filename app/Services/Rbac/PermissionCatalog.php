@@ -36,7 +36,7 @@ class PermissionCatalog
     const ANY = 'any';
 
     /** Resources a global "*" grant does not cover (settings, payment config, roles, ...). */
-    const SENSITIVE = ['config', 'payment', 'theme', 'system', 'ext.settings', 'ext.rbac', 'ext.webhook', 'ext.backup', 'ext.2fa'];
+    const SENSITIVE = ['config', 'payment', 'theme', 'system', 'ext.settings', 'ext.rbac', 'ext.webhook', 'ext.backup', 'ext.2fa', 'ext.v2node'];
 
     /** Read/write classification overrides for core routes. */
     const OVERRIDES = [

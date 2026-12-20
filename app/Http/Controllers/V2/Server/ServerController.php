@@ -125,6 +125,12 @@ class ServerController extends Controller
             'device_online_min_traffic' => (int)config('v2board.server_device_online_min_traffic', 0)
         ];
 
+        // 面板下发的 Audit 上报配置（扩展设置 → v2node 部署与审计）
+        $audit = \App\Ext\Settings\V2nodeSettings::auditPayload();
+        if ($audit !== null) {
+            $response['audit'] = $audit;
+        }
+
         if ($this->nodeInfo['route_id']) {
             $response['routes'] = $this->serverService->getRoutes($this->nodeInfo['route_id']);
         }
