@@ -138,5 +138,12 @@ class ExtSettings
             @opcache_reset();
         }
         Artisan::call('config:cache');
+        // 让常驻的 webman worker 平滑重载（SIGUSR1，master 不退出），否则节点配置等接口仍读旧配置
+        if (\Illuminate\Support\Facades\Cache::has('WEBMANPID') && function_exists('posix_kill')) {
+            $pid = (int)\Illuminate\Support\Facades\Cache::get('WEBMANPID');
+            if ($pid > 1) {
+                @posix_kill($pid, defined('SIGUSR1') ? SIGUSR1 : 10);
+            }
+        }
     }
 }
