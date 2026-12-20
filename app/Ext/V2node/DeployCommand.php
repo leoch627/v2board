@@ -7,7 +7,7 @@ use App\Ext\Settings\V2nodeSettings;
 /** Builds the one-line v2node deploy command shown in the admin UI. */
 class DeployCommand
 {
-    const SCRIPT_TMP = '/tmp/v2node-deploy.sh';
+    const SCRIPT_TMP = '/root/v2node-deploy.sh';
 
     public static function quote(string $value): string
     {

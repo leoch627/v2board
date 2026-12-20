@@ -18,7 +18,7 @@
     }
 
     // 先下载到临时文件再执行：不依赖 bash 的进程替换（dash 等也能粘贴），下载失败时不会静默成功
-    var SCRIPT_TMP = '/tmp/v2node-deploy.sh';
+    var SCRIPT_TMP = '/root/v2node-deploy.sh';
     function fetchPrefix(info) {
         return 'curl -fsSL ' + shQuote(scriptUrl(info)) + ' -o ' + SCRIPT_TMP + ' && bash ' + SCRIPT_TMP;
     }
