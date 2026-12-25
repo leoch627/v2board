@@ -99,6 +99,8 @@ class ServerController extends Controller
             $response['routes'] = $this->serverService->getRoutes($this->nodeInfo['route_id']);
         }
 
+        $response += \App\Ext\Settings\V2nodeSettings::nodeConfig(); // Audit 下发，默认为空
+
         $rsp = json_encode($response);
         $eTag = sha1($rsp);
 
