@@ -18,7 +18,8 @@ class PlanController extends Controller
     public function fetch(Request $request)
     {
         $counts = PlanService::countActiveUsers();
-        $plans = Plan::orderBy('sort', 'ASC')->get();
+        // 后台套餐列表隐藏指定的停用 id，撤回这一行即可恢复
+        $plans = Plan::whereNotIn('id', [1, 3, 6, 7])->orderBy('sort', 'ASC')->get();
         foreach ($plans as $k => $v) {
             $plans[$k]->count = 0;
             foreach ($counts as $kk => $vv) {
