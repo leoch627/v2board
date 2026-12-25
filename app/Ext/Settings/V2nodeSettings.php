@@ -60,8 +60,8 @@ class V2nodeSettings
                     'label' => 'GitHub 加速前缀',
                     'type' => 'text',
                     'rules' => ['regex:/^https:\/\/[^\s\'"]+\/$/'],
-                    'placeholder' => 'https://ghfast.top/',
-                    'help' => '留空时自动判断：国内 IP 走 https://ghfast.top/，国外直连。填写后所有机器固定用这个前缀（以 / 结尾），并作为 --gh-proxy 传给脚本。',
+                    'placeholder' => 'https://gh-proxy.com/',
+                    'help' => '留空时自动判断：国内 IP 走 https://gh-proxy.com/，国外直连。填写后所有机器固定用这个前缀（以 / 结尾），并作为 --gh-proxy 传给脚本。',
                 ],
                 'v2node_audit_mode' => [
                     'label' => 'Audit 上报（防滥用）',

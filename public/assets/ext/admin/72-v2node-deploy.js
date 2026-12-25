@@ -19,7 +19,7 @@
 
     // 先下载到临时文件再执行：不依赖 bash 的进程替换（dash 等也能粘贴），下载失败时不会静默成功
     var SCRIPT_TMP = '/root/v2node-deploy.sh';
-    var CN_MIRROR = 'https://ghfast.top/';
+    var CN_MIRROR = 'https://gh-proxy.com/';
     // 没填加速前缀时由节点机器按出口国家自动选：CN 先镜像后直连，其他国家只直连，测不出先直连后镜像。
     // 与 app/Ext/V2node/DeployCommand.php 的 fetch() 保持一致。
     function fetchScript(info) {

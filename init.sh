@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # 国内 IP 自动用 GitHub 镜像；GH_PROXY=前缀 可强制指定，GH_PROXY=none 关闭
-GH_MIRROR="https://ghfast.top/"
+GH_MIRROR="https://gh-proxy.com/"
 gh_country() {
     local c
     c="$(curl -fsS -m 4 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | sed -n 's/^loc=//p')"

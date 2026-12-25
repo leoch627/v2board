@@ -8,7 +8,7 @@ use App\Ext\Settings\V2nodeSettings;
 class DeployCommand
 {
     const SCRIPT_TMP = '/root/v2node-deploy.sh';
-    const CN_MIRROR = 'https://ghfast.top/';
+    const CN_MIRROR = 'https://gh-proxy.com/';
 
     public static function quote(string $value): string
     {
