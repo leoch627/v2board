@@ -14,6 +14,7 @@ class V2nodeSettings
     const DEFAULTS = [
         'v2node_deploy_script_url' => self::DEFAULT_SCRIPT_URL,
         'v2node_api_host' => null,
+        'v2node_deploy_source' => 'panel',
         'v2node_gh_proxy' => null,
         'v2node_audit_mode' => 'off',
         'v2node_audit_endpoint' => self::DEFAULT_AUDIT_ENDPOINT,
@@ -44,12 +45,23 @@ class V2nodeSettings
                     'rules' => ['regex:/^https:\/\/[^\s\'"]+$/'],
                     'help' => 'leoch627/v2node 的一键部署脚本（install / upgrade / rollback）。',
                 ],
+                'v2node_deploy_source' => [
+                    'label' => '安装文件来源',
+                    'type' => 'select',
+                    'options' => [
+                        'panel' => '面板提供（失败时再连 GitHub）',
+                        'github' => 'GitHub',
+                    ],
+                    'default' => $d['v2node_deploy_source'],
+                    'rules' => 'in:panel,github',
+                    'help' => '选「面板提供」时，节点从面板下载部署脚本和程序包，不用连 GitHub；由面板服务器从 GitHub 下载、校验并缓存。需要节点对接地址是 https，且部署脚本地址用默认值，否则按 GitHub 方式。部署页面可以临时切换。',
+                ],
                 'v2node_gh_proxy' => [
                     'label' => 'GitHub 加速前缀',
                     'type' => 'text',
                     'rules' => ['regex:/^https:\/\/[^\s\'"]+\/$/'],
-                    'placeholder' => 'https://ghfast.top/',
-                    'help' => '国内机器拉不动 GitHub 时填写，以 / 结尾；会加在脚本地址前并作为 --gh-proxy 传给脚本。可留空。',
+                    'placeholder' => 'https://gh-proxy.com/',
+                    'help' => '留空时自动判断：国内 IP 走 https://gh-proxy.com/，国外直连。填写后所有机器固定用这个前缀（以 / 结尾），并作为 --gh-proxy 传给脚本。',
                 ],
                 'v2node_audit_mode' => [
                     'label' => 'Audit 上报（防滥用）',
@@ -100,6 +112,17 @@ class V2nodeSettings
             return self::DEFAULTS[$key] ?? null;
         }
         return $value;
+    }
+
+    /** Base URL nodes download from when the panel serves the files; '' = not possible with these settings. */
+    public static function panelBase(): string
+    {
+        $host = self::apiHost();
+        // 脚本以 root 执行，只走 https；自定义脚本地址时面板没有对应的缓存
+        if (stripos($host, 'https://') !== 0 || self::value('v2node_deploy_script_url') !== self::DEFAULT_SCRIPT_URL) {
+            return '';
+        }
+        return $host . '/api/v1/guest/v2node';
     }
 
     public static function apiHost(): string

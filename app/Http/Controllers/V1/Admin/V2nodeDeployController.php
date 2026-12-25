@@ -32,6 +32,8 @@ class V2nodeDeployController extends Controller
                 'script_url' => (string)V2nodeSettings::value('v2node_deploy_script_url'),
                 'api_host' => V2nodeSettings::apiHost(),
                 'api_key' => (string)config('v2board.server_token', ''),
+                'source' => (string)V2nodeSettings::value('v2node_deploy_source'),
+                'panel_base' => V2nodeSettings::panelBase(),
                 'gh_proxy' => (string)V2nodeSettings::value('v2node_gh_proxy'),
                 'audit' => [
                     'mode' => (string)V2nodeSettings::value('v2node_audit_mode'),

@@ -1,6 +1,6 @@
 /*
  * Area "v2node" (admin): v2node 一键部署命令生成。
- * API: GET /ext/v2node/deploy -> { script_url, api_host, api_key, gh_proxy, audit:{mode,endpoint,has_token,interval}, nodes:[...] }
+ * API: GET /ext/v2node/deploy -> { script_url, api_host, api_key, source, panel_base, gh_proxy, audit:{mode,endpoint,has_token,interval}, nodes:[...] }
  * Audit 配置由面板随节点配置下发，命令里不再带 Audit 参数。
  * Values from the API are rendered with V2Ext.h / textContent only (never innerHTML).
  */
@@ -19,8 +19,36 @@
 
     // 先下载到临时文件再执行：不依赖 bash 的进程替换（dash 等也能粘贴），下载失败时不会静默成功
     var SCRIPT_TMP = '/root/v2node-deploy.sh';
+    var CN_MIRROR = 'https://gh-proxy.com/';
+    // 没填加速前缀时由节点机器按出口国家自动选：CN 先镜像后直连，其他国家只直连，测不出先直连后镜像。
+    // 与 app/Ext/V2node/DeployCommand.php 的 fetch() 保持一致。
+    function fetchScript(info) {
+        var url = String(info.script_url || '');
+        if (info.gh_proxy || !/^https:\/\/(raw\.githubusercontent\.com|github\.com)\//.test(url)) {
+            return 'curl -fsSL ' + shQuote(scriptUrl(info)) + ' -o ' + SCRIPT_TMP;
+        }
+        return '(U=' + shQuote(url) + '; M=' + CN_MIRROR + '; ' +
+            'L=$(curl -fsS -m 4 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | sed -n "s/^loc=//p"); ' +
+            'case "$L" in ""|XX) L=$(curl -fsS -m 4 https://ipinfo.io/country 2>/dev/null);; esac; ' +
+            'case "$L" in CN) A=$M$U; B=$U;; [A-Z][A-Z]) A=$U; B=$U;; *) A=$U; B=$M$U;; esac; ' +
+            'curl -fsSL --connect-timeout 10 -m 60 "$A" -o ' + SCRIPT_TMP +
+            ' || curl -fsSL --connect-timeout 10 -m 60 "$B" -o ' + SCRIPT_TMP + ')';
+    }
+    // 选「面板提供」且面板地址可用时返回下载根地址，否则空（走 GitHub）
+    function panelBase(info) {
+        return info.source === 'github' ? '' : (info.panel_base || '');
+    }
     function fetchPrefix(info) {
-        return 'curl -fsSL ' + shQuote(scriptUrl(info)) + ' -o ' + SCRIPT_TMP + ' && bash ' + SCRIPT_TMP;
+        var base = panelBase(info);
+        var fetch = fetchScript(info);
+        if (base) {
+            fetch = '(curl -fsSL --connect-timeout 10 -m 60 ' + shQuote(base + '/deploy.sh') + ' -o ' + SCRIPT_TMP + ' || ' + fetch + ')';
+        }
+        return fetch + ' && bash ' + SCRIPT_TMP;
+    }
+    function sourceArgs(info) {
+        var base = panelBase(info);
+        return (base ? ' --pkg-base ' + shQuote(base) : '') + (info.gh_proxy ? ' --gh-proxy ' + shQuote(info.gh_proxy) : '');
     }
 
     // 子节点用父节点 ID 部署；去重并保持勾选顺序
@@ -44,14 +72,11 @@
             ' --api-host ' + shQuote(info.api_host || PLACEHOLDER_HOST) +
             ' --api-key ' + shQuote(info.api_key || PLACEHOLDER_KEY) +
             ' --node-id ' + ids.join(',');
-        if (info.gh_proxy) cmd += ' --gh-proxy ' + shQuote(info.gh_proxy);
-        return cmd;
+        return cmd + sourceArgs(info);
     }
 
     function actionCommand(info, action) {
-        var cmd = fetchPrefix(info) + ' ' + action;
-        if (info.gh_proxy) cmd += ' --gh-proxy ' + shQuote(info.gh_proxy);
-        return cmd;
+        return fetchPrefix(info) + ' ' + action + sourceArgs(info);
     }
 
     var build = { shQuote: shQuote, scriptUrl: scriptUrl, deployIds: deployIds, installCommand: installCommand, actionCommand: actionCommand };
@@ -165,6 +190,21 @@
             var warn = warnings(info);
             if (warn) el.appendChild(warn);
 
+            // 安装文件来源（只影响本页生成的命令；默认值在扩展设置里）
+            var upgradeBlock = commandBlock('升级（保留配置，只换二进制到最新 Release）', '', 2);
+            var rollbackBlock = commandBlock('回滚到上一次部署前', '', 2);
+            var sourceHint = h('span', { style: { color: '#6b7280', marginLeft: '8px' } });
+            var sourceSel = h('select', { style: { padding: '4px 8px', border: '1px solid #d1d5db', borderRadius: '4px' } },
+                h('option', { value: 'panel' }, '面板提供（推荐，失败时再连 GitHub）'),
+                h('option', { value: 'github' }, 'GitHub（国内自动走镜像）'));
+            if (!info.panel_base) {
+                info.source = 'github';
+                sourceSel.disabled = true;
+            }
+            sourceSel.value = info.source === 'github' ? 'github' : 'panel';
+            sourceSel.addEventListener('change', function () { info.source = sourceSel.value; refresh(); });
+            el.appendChild(h('div', { style: { margin: '0 0 12px' } }, h('strong', null, '安装文件来源 '), sourceSel, sourceHint));
+
             // 生成的命令
             var cmdTa = codeArea('勾选节点生成命令', 3);
             var countEl = h('span', { style: { color: '#6b7280', marginLeft: '8px' } });
@@ -177,6 +217,10 @@
                 cmdTa.value = cmd || '勾选节点生成命令';
                 var ids = deployIds(sel);
                 countEl.textContent = sel.length ? '已选 ' + sel.length + ' 个，部署节点 ID：' + ids.join(',') : '';
+                upgradeBlock.querySelector('textarea').value = actionCommand(info, 'upgrade');
+                rollbackBlock.querySelector('textarea').value = actionCommand(info, 'rollback');
+                sourceHint.textContent = !info.panel_base ? '面板提供需要 https 的节点对接地址和默认的部署脚本地址'
+                    : info.source === 'github' ? '节点需要能连上 GitHub 或镜像' : '节点只需要能连上面板';
                 allBox.checked = nodes.length > 0 && sel.length === nodes.length;
                 allBox.indeterminate = sel.length > 0 && sel.length < nodes.length;
             }
@@ -224,8 +268,8 @@
             el.appendChild(h('div', { style: { height: '12px' } }));
 
             el.appendChild(h('h3', null, '升级 / 回滚'));
-            el.appendChild(commandBlock('升级（保留配置，只换二进制到最新 Release）', actionCommand(info, 'upgrade'), 2));
-            el.appendChild(commandBlock('回滚到上一次部署前', actionCommand(info, 'rollback'), 2));
+            el.appendChild(upgradeBlock);
+            el.appendChild(rollbackBlock);
 
             el.appendChild(h('h3', null, '说明'));
             el.appendChild(h('ul', { style: { color: '#4b5563', lineHeight: '1.8', paddingLeft: '20px' } },
@@ -233,7 +277,8 @@
                 h('li', null, '机器上在跑的 V2bX / XrayR 会被停用（不删除），失败会自动回滚。'),
                 h('li', null, 'Audit 不用写在命令里：节点启动后会自动从面板拿到上报地址和 Token，面板改了节点会自动重载。'),
                 h('li', null, '子节点没有单独的进程，部署时用父节点 ID。'),
-                h('li', null, '命令里包含通讯密钥，请勿公开分享。')));
+                h('li', null, '命令里包含通讯密钥，请勿公开分享。'),
+                h('li', null, '选「面板提供」时节点不用连 GitHub，程序包由面板下载、校验并缓存；面板拿不到时才改用 GitHub，国内机器会先试镜像。')));
 
             refresh();
         }).catch(function (e) { el.textContent = e.message; });
