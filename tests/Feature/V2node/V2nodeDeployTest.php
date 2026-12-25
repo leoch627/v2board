@@ -85,8 +85,39 @@ class V2nodeDeployTest extends DatabaseTestCase
         $this->assertSame(['enable' => false], $this->nodeConfig($n->id)['audit']);
     }
 
-    public function testInstallCommand()
+    public function testInstallCommandFromPanel()
     {
+        $cmd = DeployCommand::install([3]);
+        $base = 'https://panel.test/api/v1/guest/v2node';
+        $this->assertStringStartsWith("(curl -fsSL --connect-timeout 10 -m 60 '{$base}/deploy.sh' -o /root/v2node-deploy.sh || (U='https://raw.", $cmd);
+        $this->assertStringEndsWith("--node-id 3 --pkg-base '{$base}'", $cmd);
+        $this->assertStringNotContainsString("\n", $cmd);
+        foreach (['v2node_api_host' => 'http://panel.test', 'v2node_deploy_script_url' => 'https://dl.example.com/deploy.sh', 'v2node_deploy_source' => 'github'] as $key => $value) {
+            config(['v2board.' . $key => $value]);
+            $this->assertStringNotContainsString('--pkg-base', DeployCommand::install([3]), $key);
+            config(['v2board.' . $key => null]);
+        }
+    }
+
+    public function testPageCommandMatchesServerCommand()
+    {
+        if (!trim((string)shell_exec('command -v node'))) {
+            $this->markTestSkipped('node not installed');
+        }
+        $admin = $this->createAdmin();
+        $js = 'global.window={};require(process.argv[1]);const i=JSON.parse(process.argv[2]);process.stdout.write(window.__v2nodeDeployBuild.installCommand(i,[{id:3},{id:5}]))';
+        foreach ([[], ['v2node_deploy_source' => 'github'], ['v2node_gh_proxy' => 'https://m.test/'], ['v2node_api_host' => 'http://p.test']] as $set) {
+            foreach ($set as $k => $v) config(['v2board.' . $k => $v]);
+            $info = $this->getJson('/api/v1/' . $this->adminPath() . '/ext/v2node/deploy', $this->asUser($admin))->assertOk()->json('data');
+            $out = shell_exec('node -e ' . escapeshellarg($js) . ' ' . escapeshellarg(public_path('assets/ext/admin/72-v2node-deploy.js')) . ' ' . escapeshellarg(json_encode($info)));
+            $this->assertSame(DeployCommand::install([3, 5]), $out);
+            foreach ($set as $k => $v) config(['v2board.' . $k => null]);
+        }
+    }
+
+    public function testInstallCommandFromGithub()
+    {
+        config(['v2board.v2node_deploy_source' => 'github']);
         // 没填加速前缀：命令自己检测国家，国内走 ghfast.top
         $cmd = DeployCommand::install([3, 5, 3]);
         $this->assertStringStartsWith("(U='https://raw.githubusercontent.com/leoch627/v2node/main/script/deploy.sh'; M=https://ghfast.top/; ", $cmd);
@@ -112,13 +143,13 @@ class V2nodeDeployTest extends DatabaseTestCase
         $res = $this->getJson('/api/v1/' . $this->adminPath() . '/server/manage/getNodes', $this->asUser($admin))->assertOk();
         $nodes = collect($res->json('data'))->where('type', 'v2node')->keyBy('id');
         $this->assertStringContainsString('leoch627/v2node/main/script/deploy.sh', $nodes[$child->id]['install_command']);
-        $this->assertStringEndsWith('--node-id ' . $parent->id, $nodes[$child->id]['install_command']);
+        $this->assertStringContainsString('--node-id ' . $parent->id . ' --pkg-base ', $nodes[$child->id]['install_command']);
 
         // 父节点删除后，子节点按独立节点用自己的 ID
         $parent->delete();
         $res = $this->getJson('/api/v1/' . $this->adminPath() . '/server/manage/getNodes', $this->asUser($admin))->assertOk();
         $nodes = collect($res->json('data'))->where('type', 'v2node')->keyBy('id');
-        $this->assertStringEndsWith('--node-id ' . $child->id, $nodes[$child->id]['install_command']);
+        $this->assertStringContainsString('--node-id ' . $child->id . ' --pkg-base ', $nodes[$child->id]['install_command']);
         $res = $this->getJson('/api/v1/' . $this->adminPath() . '/ext/v2node/deploy', $this->asUser($admin))->assertOk();
         $this->assertNull($res->json('data.nodes.0.parent_id'));
     }

@@ -42,6 +42,23 @@ class DeployCommand
             . ' || curl -fsSL --connect-timeout 10 -m 60 "$B" -o ' . self::SCRIPT_TMP . ')';
     }
 
+    /** Panel base URL when the panel is the chosen source, '' for GitHub mode. */
+    public static function panelBase(): string
+    {
+        return V2nodeSettings::value('v2node_deploy_source') === 'github' ? '' : V2nodeSettings::panelBase();
+    }
+
+    /** fetch(), preceded by the panel's own copy when the panel is the chosen source. */
+    public static function fetchScript(): string
+    {
+        $base = self::panelBase();
+        if ($base === '') {
+            return self::fetch();
+        }
+        return '(curl -fsSL --connect-timeout 10 -m 60 ' . self::quote($base . '/deploy.sh') . ' -o ' . self::SCRIPT_TMP
+            . ' || ' . self::fetch() . ')';
+    }
+
     /** @param int[] $nodeIds */
     public static function install(array $nodeIds): string
     {
@@ -49,12 +66,16 @@ class DeployCommand
         // 先下载到临时文件再执行：不依赖 bash 的进程替换（dash 等也能粘贴），下载失败时不会静默成功
         $cmd = sprintf(
             '%s && bash %s --api-host %s --api-key %s --node-id %s',
-            self::fetch(),
+            self::fetchScript(),
             self::SCRIPT_TMP,
             self::quote(V2nodeSettings::apiHost()),
             self::quote((string)config('v2board.server_token', '')),
             $ids
         );
+        $base = self::panelBase();
+        if ($base !== '') {
+            $cmd .= ' --pkg-base ' . self::quote($base);
+        }
         $proxy = (string)V2nodeSettings::value('v2node_gh_proxy');
         if ($proxy !== '') {
             $cmd .= ' --gh-proxy ' . self::quote($proxy);
