@@ -77,10 +77,10 @@ class PackageStore
             return null;
         }
         $path = self::dir() . '/pkg/' . $tag . '/' . $asset;
-        if (is_file($path)) {
+        $release = self::release();
+        if (self::fresh($path, $tag, $asset, $release)) {
             return $path;
         }
-        $release = self::release();
         if (!$release || $release['tag'] !== $tag || !isset($release['assets'][$asset])) {
             return null;
         }
@@ -90,7 +90,7 @@ class PackageStore
         }
         try {
             clearstatcache();
-            if (is_file($path)) {
+            if (self::fresh($path, $tag, $asset, $release)) {
                 return $path;
             }
             $failed = self::dir() . '/' . $asset . '.failed';
@@ -106,6 +106,7 @@ class PackageStore
                     throw new \RuntimeException('sha256 mismatch');
                 }
                 self::write($path, $body);
+                self::write($path . '.sha256', $release['assets'][$asset]);
             } catch (\Throwable $e) {
                 Log::warning('v2node package fetch failed: ' . $tag . '/' . $asset . ': ' . $e->getMessage());
                 @touch($failed);
@@ -117,6 +118,19 @@ class PackageStore
         } finally {
             fclose($lock);
         }
+    }
+
+    /** 缓存的包可用；同一个版本重新发布过（摘要变了）就要重新下载。 */
+    private static function fresh(string $path, string $tag, string $asset, ?array $release): bool
+    {
+        if (!is_file($path)) {
+            return false;
+        }
+        if (!$release || $release['tag'] !== $tag || !isset($release['assets'][$asset])) {
+            return true;
+        }
+        $have = is_file($path . '.sha256') ? (string)file_get_contents($path . '.sha256') : hash_file('sha256', $path);
+        return hash_equals($release['assets'][$asset], $have);
     }
 
     /** Small file cached for TTL seconds; the last good copy outlives GitHub outages. */

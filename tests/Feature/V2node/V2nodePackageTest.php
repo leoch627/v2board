@@ -16,6 +16,7 @@ class V2nodePackageTest extends TestCase
     private $tag = 'v1.0.0';
     private $digest;
     private $down = false;
+    private $zip = "zip\0bytes";
 
     protected function setUp(): void
     {
@@ -35,7 +36,7 @@ class V2nodePackageTest extends TestCase
                 ]]);
             }
             if (strpos($url, 'deploy.sh')) return Http::response("#!/usr/bin/env bash\necho hi\n");
-            return Http::response("zip\0bytes");
+            return Http::response($this->zip);
         });
     }
 
@@ -84,6 +85,18 @@ class V2nodePackageTest extends TestCase
         $this->get(self::BASE . '/v1.0.0/' . self::ZIP)->assertStatus(404);
         $this->assertFileDoesNotExist(PackageStore::dir() . '/pkg/v1.0.0/' . self::ZIP);
         Http::assertSentCount(2); // 1 分钟内不重复下载
+    }
+
+    public function testRepublishedPackageIsFetchedAgain()
+    {
+        $url = self::BASE . '/v1.0.0/' . self::ZIP;
+        $this->get($url)->assertOk();
+        $this->zip = "new\0bytes";
+        $this->digest = hash('sha256', $this->zip);
+        $this->expire();
+        $this->assertSame($this->zip, $this->get($url)->assertOk()->getContent());
+        $this->get($url)->assertOk();
+        Http::assertSentCount(4);
     }
 
     public function testBusyAndRateLimit()

@@ -55,7 +55,7 @@ fetch_composer() {
 # 从 origin 更新。走镜像时先核对提交号和 GitHub API 一致，再覆盖本地代码
 update_code() {
     local origin slug way want got
-    origin="$(git remote get-url origin)" || return 1
+    origin="$(git config --get remote.origin.url)" || return 1
     slug="$(printf '%s' "$origin" | sed -n 's#^https://github\.com/\([^/]*/[^/]*\)$#\1#p' | sed 's#\.git$##')"
     for way in $GH_ORDER; do
         if [ "$way" = direct ]; then
@@ -79,8 +79,9 @@ update_code() {
 }
 
 git config --global --add safe.directory $(pwd)
-update_code || exit 1
+# 先下好 composer 再动代码：下载失败时面板保持原样
 fetch_composer || exit 1
+update_code || exit 1
 rm -rf composer.lock
 php composer.phar update -vvv
 
