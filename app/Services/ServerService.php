@@ -404,6 +404,7 @@ class ServerService
                 $nodeId,
                 $apiKeyArg
             );
+            $servers[$k]['install_command'] = \App\Ext\V2node\DeployCommand::forNode($v, $servers) ?? $servers[$k]['install_command'];
         }
         return $servers;
     }
