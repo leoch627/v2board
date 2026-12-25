@@ -16,7 +16,7 @@ class V2nodeDeployTest extends TestCase
         config([
             'v2board.server_token' => 'tok-123456', 'v2board.server_api_url' => null, 'v2board.app_url' => 'https://panel.test',
             'v2node' => array_merge(require base_path('config/v2node.php'), [
-                'deploy_source' => 'panel', 'api_host' => null, 'gh_proxy' => null, 'audit_mode' => 'off', 'audit_token' => null,
+                'deploy_source' => null, 'api_host' => null, 'audit_mode' => 'off', 'audit_token' => null,
             ]),
         ]);
     }
@@ -38,28 +38,15 @@ class V2nodeDeployTest extends TestCase
         $this->assertSame(['audit' => ['enable' => false]], V2nodeSettings::nodeConfig());
     }
 
-    public function testCommandDownloadsFromPanelFirst()
+    public function testCommand()
     {
-        $base = 'https://panel.test/api/v1/guest/v2node';
-        $cmd = DeployCommand::install([3]);
-        $this->assertStringStartsWith("(curl -fsSL --connect-timeout 10 -m 60 '{$base}/deploy.sh' -o /root/v2node-deploy.sh || (U='" . self::SCRIPT, $cmd);
-        $this->assertStringEndsWith("--api-host 'https://panel.test' --api-key 'tok-123456' --node-id 3 --pkg-base '{$base}'", $cmd);
-        $this->assertStringNotContainsString("\n", $cmd);
-        foreach (['v2node.api_host' => 'http://panel.test', 'v2node.deploy_source' => 'github'] as $key => $value) {
-            $old = config($key);
-            config([$key => $value]);
-            $this->assertStringNotContainsString('--pkg-base', DeployCommand::install([3]), $key);
-            config([$key => $old]);
-        }
-    }
-
-    public function testFixedProxyAndQuoting()
-    {
-        config(['v2node.deploy_source' => 'github', 'v2node.gh_proxy' => 'https://m.test', 'v2board.server_token' => "a'b"]);
-        $this->assertSame(
-            "curl -fsSL 'https://m.test/" . self::SCRIPT . "' -o /root/v2node-deploy.sh && bash /root/v2node-deploy.sh --api-host 'https://panel.test' --api-key 'a'\\''b' --node-id 7 --gh-proxy 'https://m.test/'",
-            DeployCommand::install([7])
-        );
+        $base = 'bash <(curl -fsSL ' . self::SCRIPT . ") --api-host 'https://panel.test' --node-id 7 --api-key ";
+        $this->assertSame($base . "'tok-123456'", DeployCommand::install(7));
+        config(['v2node.audit_token' => 'secret', 'v2board.server_token' => "a'b!"]);
+        $this->assertSame($base . "'a'\\''b!' --audit-token 'secret'", DeployCommand::install(7));
+        $this->assertSame([], V2nodeSettings::nodeConfig()); // 只填 token 不会改动现有节点的配置
+        config(['v2node.audit_endpoint' => 'https://a.test/x']);
+        $this->assertStringEndsWith("--audit-token 'secret' --audit-endpoint 'https://a.test/x'", DeployCommand::install(7));
     }
 
     public function testNodeListCommand()

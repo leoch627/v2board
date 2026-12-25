@@ -4,17 +4,16 @@
 
 ## 做了什么
 - 面板提供 v2node 安装文件：`/api/v1/guest/v2node/deploy.sh`、`/latest`、`/{版本}/{文件}`。面板从 GitHub 下载并校验 SHA256 后缓存在 `storage/app/v2node`，最多留两个版本。
-- 后台节点列表里 v2node 的安装命令改为 leoch627/v2node 的部署脚本，先从面板下载，失败再连 GitHub（国内 IP 自动走镜像）。
+- 后台节点列表里 v2node 的安装命令改为直接运行 GitHub 上 leoch627/v2node 的部署脚本，填了 `V2NODE_AUDIT_TOKEN` 就自动带上 `--audit-token`。要从面板取程序包时，手动加 `--pkg-base https://面板地址/api/v1/guest/v2node`。
 - 节点配置接口可以下发 Audit。默认不下发，返回内容与原来完全一样。
 
 ## 设置（.env，改完执行 `php artisan config:cache`）
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `V2NODE_DEPLOY_SOURCE` | `panel` | `github` 只用 GitHub；`off` 恢复上游安装命令 |
-| `V2NODE_API_HOST` | 空 | 节点访问面板的地址，要用面板下载必须是 https |
-| `V2NODE_GH_PROXY` | 空 | 固定 GitHub 加速前缀（https） |
+| `V2NODE_DEPLOY_SOURCE` | 空 | `off` 恢复上游安装命令 |
+| `V2NODE_API_HOST` | 空 | 节点访问面板的地址，留空用系统配置里的地址 |
 | `V2NODE_AUDIT_MODE` | `off` | `on` 下发，`force_off` 强制关闭所有节点 |
-| `V2NODE_AUDIT_TOKEN` | 空 | 与 analyzer 的 `NODE_INGEST_TOKEN` 一致，不填则不下发 |
+| `V2NODE_AUDIT_TOKEN` | 空 | 与 analyzer 的 `NODE_INGEST_TOKEN` 一致。填了就写进安装命令；不会因此下发给现有节点 |
 | `V2NODE_AUDIT_ENDPOINT` | analyzer 地址 | Audit 上报地址 |
 | `V2NODE_AUDIT_INTERVAL` / `V2NODE_AUDIT_MAX_DESTS` | 60 / 50 | 上报周期（秒）、每用户目标数上限 |
 

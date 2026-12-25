@@ -6,24 +6,11 @@ namespace App\Ext\Settings;
 class V2nodeSettings
 {
     const DEFAULT_SCRIPT_URL = 'https://raw.githubusercontent.com/leoch627/v2node/main/script/deploy.sh';
+    const DEFAULT_AUDIT_ENDPOINT = 'https://analyze.starrails.de/api/ingest/node';
 
     public static function value(string $key): string
     {
         return trim((string)config('v2node.' . $key));
-    }
-
-    /** Fixed GitHub proxy prefix ending in '/', '' = decide by country. */
-    public static function ghProxy(): string
-    {
-        $proxy = self::value('gh_proxy');
-        return preg_match('#^https://\S+$#', $proxy) ? rtrim($proxy, '/') . '/' : '';
-    }
-
-    /** Base URL nodes download from; '' when the panel cannot serve them (the script runs as root, so https only). */
-    public static function panelBase(): string
-    {
-        $host = self::apiHost();
-        return stripos($host, 'https://') === 0 ? $host . '/api/v1/guest/v2node' : '';
     }
 
     public static function apiHost(): string
