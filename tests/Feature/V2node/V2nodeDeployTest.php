@@ -87,10 +87,16 @@ class V2nodeDeployTest extends DatabaseTestCase
 
     public function testInstallCommand()
     {
-        $this->assertSame(
-            "curl -fsSL 'https://raw.githubusercontent.com/leoch627/v2node/main/script/deploy.sh' -o /root/v2node-deploy.sh && bash /root/v2node-deploy.sh --api-host 'https://panel.test' --api-key 'tok-123456' --node-id 3,5",
-            DeployCommand::install([3, 5, 3])
-        );
+        // 没填加速前缀：命令自己检测国家，国内走 ghfast.top
+        $cmd = DeployCommand::install([3, 5, 3]);
+        $this->assertStringStartsWith("(U='https://raw.githubusercontent.com/leoch627/v2node/main/script/deploy.sh'; M=https://ghfast.top/; ", $cmd);
+        $this->assertStringEndsWith("-o /root/v2node-deploy.sh) && bash /root/v2node-deploy.sh --api-host 'https://panel.test' --api-key 'tok-123456' --node-id 3,5", $cmd);
+        $this->assertStringNotContainsString('--gh-proxy', $cmd);
+        $this->assertStringNotContainsString("\n", $cmd);
+        // 非 GitHub 的脚本地址不加镜像
+        config(['v2board.v2node_deploy_script_url' => 'https://dl.example.com/deploy.sh']);
+        $this->assertStringStartsWith("curl -fsSL 'https://dl.example.com/deploy.sh' -o /root/v2node-deploy.sh && bash ", DeployCommand::install([3]));
+        config(['v2board.v2node_deploy_script_url' => null]);
         config(['v2board.server_token' => "a'b", 'v2board.v2node_api_host' => 'https://node-api.test/', 'v2board.v2node_gh_proxy' => 'https://ghfast.top/']);
         $this->assertSame(
             "curl -fsSL 'https://ghfast.top/https://raw.githubusercontent.com/leoch627/v2node/main/script/deploy.sh' -o /root/v2node-deploy.sh && bash /root/v2node-deploy.sh --api-host 'https://node-api.test' --api-key 'a'\\''b' --node-id 7 --gh-proxy 'https://ghfast.top/'",

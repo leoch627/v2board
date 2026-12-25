@@ -19,8 +19,23 @@
 
     // 先下载到临时文件再执行：不依赖 bash 的进程替换（dash 等也能粘贴），下载失败时不会静默成功
     var SCRIPT_TMP = '/root/v2node-deploy.sh';
+    var CN_MIRROR = 'https://ghfast.top/';
+    // 没填加速前缀时由节点机器按出口国家自动选：CN 先镜像后直连，其他国家只直连，测不出先直连后镜像。
+    // 与 app/Ext/V2node/DeployCommand.php 的 fetch() 保持一致。
+    function fetchScript(info) {
+        var url = String(info.script_url || '');
+        if (info.gh_proxy || !/^https:\/\/(raw\.githubusercontent\.com|github\.com)\//.test(url)) {
+            return 'curl -fsSL ' + shQuote(scriptUrl(info)) + ' -o ' + SCRIPT_TMP;
+        }
+        return '(U=' + shQuote(url) + '; M=' + CN_MIRROR + '; ' +
+            'L=$(curl -fsS -m 4 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | sed -n "s/^loc=//p"); ' +
+            'case "$L" in ""|XX) L=$(curl -fsS -m 4 https://ipinfo.io/country 2>/dev/null);; esac; ' +
+            'case "$L" in CN) A=$M$U; B=$U;; [A-Z][A-Z]) A=$U; B=$U;; *) A=$U; B=$M$U;; esac; ' +
+            'curl -fsSL --connect-timeout 10 -m 60 "$A" -o ' + SCRIPT_TMP +
+            ' || curl -fsSL --connect-timeout 10 -m 60 "$B" -o ' + SCRIPT_TMP + ')';
+    }
     function fetchPrefix(info) {
-        return 'curl -fsSL ' + shQuote(scriptUrl(info)) + ' -o ' + SCRIPT_TMP + ' && bash ' + SCRIPT_TMP;
+        return fetchScript(info) + ' && bash ' + SCRIPT_TMP;
     }
 
     // 子节点用父节点 ID 部署；去重并保持勾选顺序
@@ -233,7 +248,8 @@
                 h('li', null, '机器上在跑的 V2bX / XrayR 会被停用（不删除），失败会自动回滚。'),
                 h('li', null, 'Audit 不用写在命令里：节点启动后会自动从面板拿到上报地址和 Token，面板改了节点会自动重载。'),
                 h('li', null, '子节点没有单独的进程，部署时用父节点 ID。'),
-                h('li', null, '命令里包含通讯密钥，请勿公开分享。')));
+                h('li', null, '命令里包含通讯密钥，请勿公开分享。'),
+                h('li', null, '国内机器会自动改用 ghfast.top 镜像下载，不用另外设置。')));
 
             refresh();
         }).catch(function (e) { el.textContent = e.message; });

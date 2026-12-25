@@ -49,7 +49,7 @@ class V2nodeSettings
                     'type' => 'text',
                     'rules' => ['regex:/^https:\/\/[^\s\'"]+\/$/'],
                     'placeholder' => 'https://ghfast.top/',
-                    'help' => '国内机器拉不动 GitHub 时填写，以 / 结尾；会加在脚本地址前并作为 --gh-proxy 传给脚本。可留空。',
+                    'help' => '留空时自动判断：国内 IP 走 https://ghfast.top/，国外直连。填写后所有机器固定用这个前缀（以 / 结尾），并作为 --gh-proxy 传给脚本。',
                 ],
                 'v2node_audit_mode' => [
                     'label' => 'Audit 上报（防滥用）',
