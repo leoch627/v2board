@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\V1\Server;
 
 use App\Http\Controllers\Controller;
+use App\Services\OnlineLimitService;
 use App\Services\ServerService;
 use App\Services\UserService;
 use App\Utils\CacheKey;
 use App\Utils\Helper;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use MessagePack\Packer;
@@ -119,7 +121,12 @@ class UniProxyController extends Controller
             }
             return $alive;
         });
-        return response()->json(['alive' => (object)$alive]);
+        $response = ['alive' => (object)$alive];
+        if (config('online_limit.mode') === 'enforce') {
+            $response['net_limit'] = true;
+            $response['allow'] = (object)Cache::get(OnlineLimitService::ALLOW_KEY, []);
+        }
+        return response()->json($response);
     }
 
     // 后端提交在线数据
@@ -156,6 +163,27 @@ class UniProxyController extends Controller
             ]);
         }
 
+        // 多个节点同时上报时排队读写，避免互相覆盖；等不到锁就照常写
+        $lock = Cache::lock('ALIVE_IP_LOCK', 10);
+        try {
+            $lock->block(3);
+        } catch (LockTimeoutException $e) {
+            $lock = null;
+        }
+
+        try {
+            $this->saveAlive($data, $keyMap, $cacheKeys, $updateAt);
+        } finally {
+            if ($lock) $lock->release();
+        }
+
+        return response([
+            'data' => true
+        ]);
+    }
+
+    private function saveAlive(array $data, array $keyMap, array $cacheKeys, int $updateAt)
+    {
         $cachedData = Cache::many($cacheKeys);
         $updates = [];
 
@@ -204,10 +232,6 @@ class UniProxyController extends Controller
         foreach ($updates as $key => $value) {
             Cache::put($key, $value, 120);
         }
-
-        return response([
-            'data' => true
-        ]);
     }
 
     // 后端获取配置
