@@ -273,6 +273,9 @@ class Singbox
                 if (isset($grpcSettings['serviceName'])) $array['transport']['service_name'] = $grpcSettings['serviceName'];
             }
         }
+        if ($server['network'] === 'xhttp') {
+            $array['transport'] = Helper::buildSingboxXhttpTransport($server['network_settings'] ?? []);
+        }
 
         return $array;
     }

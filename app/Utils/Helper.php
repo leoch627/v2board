@@ -625,4 +625,37 @@ class Helper
         $config['mode'] = $settings['mode'] ?? 'auto';
         $config['extra'] = isset($settings['extra']) ? json_encode($settings['extra'], JSON_UNESCAPED_SLASHES) : null;
     }
+
+    /**
+     * 官方 sing-box 内核没有 xhttp，Stash 没查到支持的依据，订阅里带上只会得到连不上的节点；
+     * Hiddify 4.0.0 起自带的内核支持 VLESS + xhttp。其他客户端原样返回。
+     */
+    public static function dropUnsupportedXhttp(array $servers, string $flag): array
+    {
+        $flag = strtolower($flag);
+        if (strpos($flag, 'stash') === false && strpos($flag, 'sing') === false) {
+            return $servers;
+        }
+        $vlessSupported = preg_match('/hiddify[a-z]*\/v?(\d+(?:\.\d+)*)/', $flag, $matches) === 1
+            && version_compare($matches[1], '4.0.0', '>=');
+
+        return array_values(array_filter($servers, function ($server) use ($vlessSupported) {
+            if (($server['network'] ?? null) !== 'xhttp') {
+                return true;
+            }
+            $type = $server['type'] === 'v2node' ? ($server['protocol'] ?? null) : $server['type'];
+            return $vlessSupported && $type === 'vless';
+        }));
+    }
+
+    public static function buildSingboxXhttpTransport($settings): array
+    {
+        $transport = ['type' => 'xhttp', 'mode' => $settings['mode'] ?? 'auto'];
+        foreach (['path', 'host'] as $key) {
+            if (!empty($settings[$key])) {
+                $transport[$key] = $settings[$key];
+            }
+        }
+        return $transport;
+    }
 }
