@@ -257,6 +257,12 @@ class Stash
                 if (isset($grpcSettings['serviceName'])) $array['grpc-opts']['grpc-service-name'] = $grpcSettings['serviceName'];
             }
         }
+        if ($server['network'] === 'xhttp') {
+            $transport = Helper::buildSingboxXhttpTransport($server['network_settings'] ?? []);
+            unset($transport['type']);
+            $array['network'] = 'xhttp';
+            $array['xhttp-opts'] = $transport;
+        }
 
         return $array;
     }

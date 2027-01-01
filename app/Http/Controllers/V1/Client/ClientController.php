@@ -28,6 +28,7 @@ class ClientController extends Controller
         if ($userService->isAvailable($user)) {
             $serverService = new ServerService();
             $servers = $serverService->getAvailableServers($user);
+            $servers = Helper::dropUnsupportedXhttp($servers, $flag);
             $protocol = null;
             if ($flag) {
                 if (!strpos($flag, 'sing')) {
