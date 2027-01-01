@@ -627,8 +627,8 @@ class Helper
     }
 
     /**
-     * 官方 sing-box 内核没有 xhttp，Stash 没查到支持的依据，订阅里带上只会得到连不上的节点；
-     * Hiddify 4.0.0 起自带的内核支持 VLESS + xhttp。其他客户端原样返回。
+     * 官方 sing-box 遇到 xhttp 会整份报错，所以不下发；Hiddify 4.0.0、Stash 4.3 起支持
+     * VLESS + xhttp（Stash iOS 是 3.6 起，但 UA 不带平台，按较高的版本算）。其他客户端原样返回。
      */
     public static function dropUnsupportedXhttp(array $servers, string $flag): array
     {
@@ -636,8 +636,8 @@ class Helper
         if (strpos($flag, 'stash') === false && strpos($flag, 'sing') === false) {
             return $servers;
         }
-        $vlessSupported = preg_match('/hiddify[a-z]*\/v?(\d+(?:\.\d+)*)/', $flag, $matches) === 1
-            && version_compare($matches[1], '4.0.0', '>=');
+        $vlessSupported = preg_match('/(hiddify|stash)[a-z]*\/v?(\d+(?:\.\d+)*)/', $flag, $matches) === 1
+            && version_compare($matches[2], $matches[1] === 'stash' ? '4.3' : '4.0.0', '>=');
 
         return array_values(array_filter($servers, function ($server) use ($vlessSupported) {
             if (($server['network'] ?? null) !== 'xhttp') {
@@ -650,11 +650,14 @@ class Helper
 
     public static function buildSingboxXhttpTransport($settings): array
     {
-        $transport = ['type' => 'xhttp', 'mode' => $settings['mode'] ?? 'auto'];
-        foreach (['path', 'host'] as $key) {
-            if (!empty($settings[$key])) {
-                $transport[$key] = $settings[$key];
-            }
+        // Hiddify 4.0.0 不接受空 mode
+        $transport = [
+            'type' => 'xhttp',
+            'mode' => ($settings['mode'] ?? '') ?: 'auto',
+            'path' => ($settings['path'] ?? '') ?: '/',
+        ];
+        if (!empty($settings['host'])) {
+            $transport['host'] = $settings['host'];
         }
         return $transport;
     }

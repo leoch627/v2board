@@ -240,6 +240,8 @@ class SingboxOld
         }
         if ($server['network'] === 'xhttp') {
             $array['transport'] = Helper::buildSingboxXhttpTransport($server['network_settings'] ?? []);
+            // 不写 alpn 时 Hiddify 按 HTTP/1.1 发请求，CDN 会协商出 h2；REALITY 不需要
+            if ($server['tls'] == 1) $array['tls']['alpn'] = ['h2'];
         }
 
         return $array;
